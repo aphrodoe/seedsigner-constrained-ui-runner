@@ -169,17 +169,10 @@ LCSC C91145: push-push, 9 pads at 1.10 mm pitch, 4 shell pads, 2 locating holes)
 | CD (9) | no connect | card-detect switch, unused |
 | GND (10–13), the shell | `GND` | |
 
-The optional plug-in SD module, J6, is a `Connector_Generic:Conn_01x06` with
-footprint `PinSocket_1x06_P2.54mm_Vertical`:
-- Pin 1: `GND`.
-- Pin 2: `VBUS`. The common module has its own 1117 3.3 V regulator and needs 5 V;
-  its level shifter drives MISO at 3.3 V.
-- Pin 3: `SPI_MISO`.
-- Pin 4: `SPI_MOSI`.
-- Pin 5: `SPI_SCK`.
-- Pin 6: `SD_CS`.
-
-Fit **either** the socket (J5) **or** the module (J6), not both: they share CS and MISO.
+There's no header for a plug-in SD module. An earlier draft had one (J6). It went once
+JLCPCB fits J5 on assembled boards: its MOSI and SCK pins are in the opposite order
+from J5's, so carrying both through the SD corner cost several vias and a sliced ground
+pour.
 
 ## Mounting
 

@@ -128,9 +128,6 @@ the S2 boots and while the SD card is in use.
 - A TF-01A push-push socket on the shared SPI bus, at 3.3 V.
 - 10 kΩ pull-ups on CS, MOSI, MISO and the unused DAT1/DAT2.
 - 100 nF + 10 µF decoupling.
-- An optional 1×6 header (GND VCC MISO MOSI SCK CS) for the plug-in SD module. Its
-  VCC is 5 V: the common module has its own 3.3 V regulator. Fit the socket or the
-  module, not both, because they share CS and MISO.
 
 **EN (reset) filter.** A 10 kΩ pull-up to 3V3 and 1 µF to GND on the S2 Mini's EN
 pin, against spurious resets reported on some S2 Mini clones. The S2 Mini's RST button

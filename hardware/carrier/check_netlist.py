@@ -27,8 +27,7 @@ J2 = ["DISP_RST", "DISP_DC", "DISP_CS", "SPI_MISO", "SPI_SCK", "SPI_MOSI", "SD_C
 J3 = ["GND", "VDISP", "SCL_D", "SDA_D"]
 J7 = ["VDISP", "GND", "SCL_D", "SDA_D"]
 J4 = ["+3V3", "GND", "SPI_MOSI", "SPI_SCK", "DISP_CS", "DISP_DC", "DISP_RST", "DISP_BUSY"]
-J6 = ["GND", "VBUS", "SPI_MISO", "SPI_MOSI", "SPI_SCK", "SD_CS"]
-for ref, nets in (("J1", J1), ("J2", J2), ("J3", J3), ("J4", J4), ("J6", J6), ("J7", J7)):
+for ref, nets in (("J1", J1), ("J2", J2), ("J3", J3), ("J4", J4), ("J7", J7)):
     for i, net in enumerate(nets, 1):
         PINS[(ref, str(i))] = net
 PINS.update({
@@ -64,7 +63,7 @@ SKT = "Connector_PinSocket_2.54mm:PinSocket_"
 FOOTPRINTS = {
     r"J[12]": HDR + "2x08_P2.54mm_Vertical", r"J[37]": SKT + "1x04_P2.54mm_Vertical",
     r"J4": SKT + "1x08_P2.54mm_Vertical", r"J5": "carrier:TF-SMD_TF-01A",
-    r"J6": SKT + "1x06_P2.54mm_Vertical", r"JP3": HDR + "1x03_P2.54mm_Vertical",
+    r"JP3": HDR + "1x03_P2.54mm_Vertical",
     r"R\d+": "Resistor_SMD:R_0805_2012Metric", r"C\d+": "Capacitor_SMD:C_0805_2012Metric",
     r"Q\d": "Package_TO_SOT_SMD:SOT-23", r"SW1": "carrier:KEY-SMD_K1-1506SN-01",
     r"SW\d": "Button_Switch_THT:SW_PUSH_6mm", r"H\d": "MountingHole:MountingHole_3.2mm_M3",
