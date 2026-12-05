@@ -43,10 +43,10 @@ The same pins by header position, USB-C at the bottom, viewed from the top:
 So the left header carries the buttons and I2C, and the right header carries the SPI
 bus. Each group's traces leave the module on its own side.
 
-**Buttons, built either way.** The carrier has a footprint for a 5-way navigation
-switch (UP/DOWN/LEFT/RIGHT/ENTER; HRO K1-1506SN-01, SMD 10×10 mm), like the joystick
-on SeedSigner's LCD HAT. It also has five 6×6 mm through-hole tactile footprints wired in parallel to the same five nets, so a
-builder fits whichever they have. KEY1–3 are always 6×6 tactiles. Each switch
+**Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a 5-way navigation switch (HRO
+K1-1506SN-01, SMD 10×10 mm), like the joystick on SeedSigner's LCD HAT. JLCPCB fits it
+on assembled boards, and its 2 × 1.4 mm pads hand-solder easily on a bare board.
+KEY1–3 are 6×6 mm through-hole tactiles. Each switch
 connects its GPIO to GND, and the firmware turns on the pull-ups, so there are no
 resistors.
 

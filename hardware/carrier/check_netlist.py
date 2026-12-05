@@ -46,8 +46,6 @@ PINS.update({
 
 # Two-pin parts, either way round: ref -> {net, net}.
 PAIRS = {
-    "SW2": {"UP", "GND"}, "SW3": {"DOWN", "GND"}, "SW4": {"LEFT", "GND"},
-    "SW5": {"RIGHT", "GND"}, "SW6": {"ENTER", "GND"},
     "SW7": {"KEY1", "GND"}, "SW8": {"KEY2", "GND"}, "SW9": {"KEY3", "GND"},
     "R1": {"EN", "+3V3"}, "C1": {"EN", "GND"},
     "R2": {"SDA", "+3V3"}, "R3": {"SCL", "+3V3"},

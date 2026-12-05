@@ -27,7 +27,6 @@ November 2026 and will drift.
 
 | Part | Qty | When to fit it |
 |---|---|---|
-| Tactile switch 6×6 mm, PTS645 | 5 | Instead of the 5-way switch. The footprints are wired in parallel, so no SMD soldering is needed. |
 | Female header 1×6 + a 6-pin SPI MicroSD module (Robu ₹39) | 1 | Instead of the MicroSD socket, not as well as it: they share the bus. The header supplies the module 5 V for its own regulator. |
 
 There are no solder jumpers to set. The display's pin order is chosen by which footprint
