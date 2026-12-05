@@ -76,14 +76,13 @@ there are no resistors.
 | Ref | Symbol | Footprint | Connections |
 |---|---|---|---|
 | SW1 | `carrier:K1-1506SN-01` | `carrier:KEY-SMD_K1-1506SN-01` | 1 (A) → `UP`, 2 (B) → `LEFT`, 3 (C) → `DOWN`, 5 (D) → `RIGHT`, 6 (centre) → `ENTER`, 4 (common) → `GND` |
-| SW2 | `Switch:SW_Push` | `Button_Switch_THT:SW_PUSH_6mm` | `UP` – `GND` (alternative to SW1) |
-| SW3 | same | same | `DOWN` – `GND` (alternative) |
-| SW4 | same | same | `LEFT` – `GND` (alternative) |
-| SW5 | same | same | `RIGHT` – `GND` (alternative) |
-| SW6 | same | same | `ENTER` – `GND` (alternative) |
-| SW7 | same | same | `KEY1` – `GND` |
+| SW7 | `Switch:SW_Push` | `Button_Switch_THT:SW_PUSH_6mm` | `KEY1` – `GND` |
 | SW8 | same | same | `KEY2` – `GND` |
 | SW9 | same | same | `KEY3` – `GND` |
+
+There's no SW2–SW6. Earlier drafts had five 6 mm tactiles in parallel with SW1, so
+a builder could avoid the SMD switch. JLCPCB now fits SW1. It also hand-solders easily
+(2 × 1.4 mm pads), and the board has no room for a 26 mm D-pad of tactiles.
 
 The K1-1506SN-01 pinout is on its datasheet drawing (LCSC C145910). The pad layout is
 the `carrier:KEY-SMD_K1-1506SN-01` footprint; check it on a 1:1 print with the real
@@ -170,17 +169,10 @@ LCSC C91145: push-push, 9 pads at 1.10 mm pitch, 4 shell pads, 2 locating holes)
 | CD (9) | no connect | card-detect switch, unused |
 | GND (10–13), the shell | `GND` | |
 
-The optional plug-in SD module, J6, is a `Connector_Generic:Conn_01x06` with
-footprint `PinSocket_1x06_P2.54mm_Vertical`:
-- Pin 1: `GND`.
-- Pin 2: `VBUS`. The common module has its own 1117 3.3 V regulator and needs 5 V;
-  its level shifter drives MISO at 3.3 V.
-- Pin 3: `SPI_MISO`.
-- Pin 4: `SPI_MOSI`.
-- Pin 5: `SPI_SCK`.
-- Pin 6: `SD_CS`.
-
-Fit **either** the socket (J5) **or** the module (J6), not both: they share CS and MISO.
+There's no header for a plug-in SD module. An earlier draft had one (J6). It went once
+JLCPCB fits J5 on assembled boards: its MOSI and SCK pins are in the opposite order
+from J5's, so carrying both through the SD corner cost several vias and a sliced ground
+pour.
 
 ## Mounting
 

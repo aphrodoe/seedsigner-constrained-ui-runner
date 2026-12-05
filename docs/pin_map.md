@@ -43,10 +43,10 @@ The same pins by header position, USB-C at the bottom, viewed from the top:
 So the left header carries the buttons and I2C, and the right header carries the SPI
 bus. Each group's traces leave the module on its own side.
 
-**Buttons, built either way.** The carrier has a footprint for a 5-way navigation
-switch (UP/DOWN/LEFT/RIGHT/ENTER; HRO K1-1506SN-01, SMD 10×10 mm), like the joystick
-on SeedSigner's LCD HAT. It also has five 6×6 mm through-hole tactile footprints wired in parallel to the same five nets, so a
-builder fits whichever they have. KEY1–3 are always 6×6 tactiles. Each switch
+**Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a 5-way navigation switch (HRO
+K1-1506SN-01, SMD 10×10 mm), like the joystick on SeedSigner's LCD HAT. JLCPCB fits it
+on assembled boards, and its 2 × 1.4 mm pads hand-solder easily on a bare board.
+KEY1–3 are 6×6 mm through-hole tactiles. Each switch
 connects its GPIO to GND, and the firmware turns on the pull-ups, so there are no
 resistors.
 
@@ -128,9 +128,6 @@ the S2 boots and while the SD card is in use.
 - A TF-01A push-push socket on the shared SPI bus, at 3.3 V.
 - 10 kΩ pull-ups on CS, MOSI, MISO and the unused DAT1/DAT2.
 - 100 nF + 10 µF decoupling.
-- An optional 1×6 header (GND VCC MISO MOSI SCK CS) for the plug-in SD module. Its
-  VCC is 5 V: the common module has its own 3.3 V regulator. Fit the socket or the
-  module, not both, because they share CS and MISO.
 
 **EN (reset) filter.** A 10 kΩ pull-up to 3V3 and 1 µF to GND on the S2 Mini's EN
 pin, against spurious resets reported on some S2 Mini clones. The S2 Mini's RST button
