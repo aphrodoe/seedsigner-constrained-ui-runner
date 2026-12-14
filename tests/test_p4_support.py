@@ -32,6 +32,36 @@ def test_p4_button_map_avoids_sd_uart_usb_and_i2c_pins():
     assert not reserved.intersection(pins.values())
 
 
+def test_serial_hardware_input_ignores_gpio_buttons(monkeypatch):
+    # Regression (real P4 hardware): floating header pins read active-low and
+    # bounced every screen back to the main menu. Serial input must not poll
+    # GPIO at all; non-serial boards keep their button pins.
+    import sys
+    import types
+
+    created = []
+
+    class FakePin:
+        IN = 0
+        PULL_UP = 1
+
+        def __init__(self, n, *args, **kwargs):
+            created.append(n)
+
+        def value(self):
+            return 1
+
+    monkeypatch.setattr(cts, "machine", types.SimpleNamespace(Pin=FakePin), raising=False)
+    monkeypatch.setattr(cts, "IS_MICROPYTHON", True)
+    monkeypatch.setattr("src.input.serial_input.SerialInput", object)
+
+    serial_input = cts.HardwareInput(serial=True)
+    assert serial_input.pins == [] and created == []
+
+    button_input = cts.HardwareInput(serial=False)
+    assert button_input.pins and created
+
+
 def test_serial_renderer_frames_a_full_grid(capsys):
     renderer = SerialRenderer(rows=16, cols=25)
     state = ScreenState(ScreenType.MAIN_MENU, {

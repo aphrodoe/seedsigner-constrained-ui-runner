@@ -1,15 +1,15 @@
 /*
  * Board startup for the Waveshare ESP32-P4-WIFI6-DEV-KIT.
  *
- * The microSD card's VDD rail is the P4's on-chip LDO4 (LDO_VO4). The stateless
- * loader powers it before its own mount, but a standalone MicroPython boot does
- * not, and MicroPython's machine.SDCard has no API to attach a power-control
- * handle. Without this rail the slot is dead: the card never answers CMD1
- * (sdmmc_init_ocr -> 0x107) and vfs.mount fails with EBUSY.
+ * The microSD card's VDD rail is the P4's on-chip LDO4 (LDO_VO4). A standalone
+ * MicroPython boot never powers it, and MicroPython's machine.SDCard has no API
+ * to attach a power-control handle. Without this rail the slot is dead: the
+ * card never answers CMD1 (sdmmc_init_ocr -> 0x107) and vfs.mount fails with
+ * EBUSY.
  *
  * Acquire LDO4 once at 3.3 V and hold the handle for the device's lifetime.
  * The IDF regulator counts references, so re-acquiring the same channel at the
- * same voltage (e.g. when the loader already powered it) is safe.
+ * same voltage is safe.
  */
 
 #include "py/mpconfig.h"

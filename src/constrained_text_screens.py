@@ -67,8 +67,12 @@ class HardwareInput:
                 except Exception as e:
                     print("constrained_text_screens: serial input unavailable:", e)
             import os
-            self.pins = [(key, machine.Pin(n, machine.Pin.IN, machine.Pin.PULL_UP))
-                         for key, n in _BUTTON_PINS[_chip(os.uname().machine)]]
+            # Headless serial boards have no buttons: polling the devkit's
+            # header pins as active-low buttons invents phantom KEY1/ENTER
+            # presses on real hardware (they idle high under emulation).
+            self.pins = [] if serial else [
+                (key, machine.Pin(n, machine.Pin.IN, machine.Pin.PULL_UP))
+                for key, n in _BUTTON_PINS[_chip(os.uname().machine)]]
             self.GPIO = None
         else:
             try:

@@ -7,11 +7,11 @@ sudo/mount/fsck. On MicroPython there is no kernel: the card is a
 the same small API the bridge uses (list_files/read_file/write_file) plus the
 liveness/hotplug hooks SeedSigner's MicroSD facade calls on ESP32.
 
-P4 devkit wiring: SDMMC slot 0 (IOMUX) -- CLK 43, CMD 44, D0-D3 39-42 -- the
-same pins the secure loader uses. The card's VDD is the P4 on-chip LDO channel
-4. The board startup hook (firmware/boards/SEEDSIGNER_P4_DEVKIT/board_init.c)
-acquires it at 3.3 V before MicroPython starts; under the stateless loader the
-same acquire is a no-op reference count. Stock MicroPython 1.27 exposes no
+P4 devkit wiring: SDMMC slot 0 (IOMUX) -- CLK 43, CMD 44, D0-D3 39-42. The
+card's VDD is the P4 on-chip LDO channel 4. The board startup hook
+(firmware/boards/SEEDSIGNER_P4_DEVKIT/board_init.c) acquires it at 3.3 V before
+MicroPython starts (the regulator reference-counts the channel, so a repeated
+acquire at the same voltage is safe). Stock MicroPython 1.27 exposes no
 esp32.LDO binding, so this cannot be done from Python.
 
 One ``machine.SDCard`` object for the device's lifetime: deinit() frees the
