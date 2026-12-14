@@ -86,15 +86,35 @@ octal PSRAM on the N16R8.
 |---|---|---|---|---|---|---|---|
 | 4 | 5 | 6 | 7 | 15 | 16 | 8 | 9 |
 
+## ESP32-P4 devkit (headless)
+
+The Waveshare ESP32-P4-WIFI6-DEV-KIT has no panel and no camera. Its default display
+is the 25×16 text console on UART0, the CH343P USB bridge, so no display wiring is
+needed. The P4 itself has no radio; the devkit's C6 companion is left unused.
+
+| UP | DOWN | LEFT | RIGHT | ENTER | KEY1 | KEY2 | KEY3 | SDA | SCL |
+|---|---|---|---|---|---|---|---|---|---|
+| 4 | 5 | 6 | 7 | 10 | 11 | 12 | 13 | 8 | 9 |
+
+The microSD slot uses SDMMC slot 0 (IOMUX): CLK 43, CMD 44, D0–D3 39–42. Its VDD is
+the P4's on-chip LDO4; `firmware/boards/SEEDSIGNER_P4_DEVKIT/board_init.c` powers it
+at 3.3 V before MicroPython starts, because `machine.SDCard` has no API for that
+rail. UART0 is on 37/38 and native USB on 24/25, so the button map stays clear of
+both.
+
+The same W/A/S/D + Enter + Q keys work over the serial terminal. Verified in
+esp-emu: boot, card mount, PSBT + SeedQR load, review, sign, and save. GPIO buttons
+and the physical card slot still need a hardware run.
+
 ## Status
 
-- **Buttons:** done in the bridge for all three chips. Checked on an S2 Mini
-  (KEY1 and ENTER); not yet on the S3 or C3.
-- **SPI display and MicroSD on the ESP32:** pins assigned, no code yet. On the ESP32
-  the app asks the bridge (`sd_ensure`, `sd_live`, `sd_poll`) to mount the card, and
-  the bridge doesn't provide those yet, so the app sees no card. On the S2 this will
-  be `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`. The S2 has no SDMMC
-  host, so SPI mode is the only option.
+- **Buttons:** done in the bridge for all four chips. Checked on an S2 Mini
+  (KEY1 and ENTER) and over the P4's serial console; not yet on the S3, C3 or P4
+  GPIO buttons.
+- **SPI display and MicroSD on the ESP32:** the P4's SDMMC slot-0 card mounts at
+  `/sd` through `src/hardware/microsd_mpy.py`. The S2 still needs its SPI-mode path:
+  `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`, since it has no SDMMC
+  host. SPI display wiring remains to be implemented.
 
 ## Carrier circuit
 

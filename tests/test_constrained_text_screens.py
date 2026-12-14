@@ -294,6 +294,29 @@ def test_display_writes_xpub(sd_bridge):
     assert sd_bridge._sd["writes"] == [("xpub.txt", b"xpub/m/84h/0h/0h/main")]
 
 
+def test_display_writes_generic_qr_payload(sd_bridge):
+    encoder = types.SimpleNamespace(data="bc1qexample")
+    sd_bridge._intercept_run_qr_display_screen(encoder)
+    assert sd_bridge._sd["writes"] == [("qr_data.txt", b"bc1qexample")]
+
+
+def test_qr_encoder_standins_keep_the_data_the_sd_writer_needs():
+    encode_qr = types.SimpleNamespace()
+    cts._install_qr_encoder_standins(encode_qr)
+
+    psbt = types.SimpleNamespace(serialize=lambda: b"signed")
+    assert encode_qr.UrPsbtQrEncoder(psbt=psbt, qr_density=3).psbt is psbt
+
+    seed = object()
+    encoder = encode_qr.UrXpubQrEncoder(
+        seed=seed, derivation="m/84h/0h/0h", network="main",
+        sig_type="ss", qr_density=3,
+    )
+    assert (encoder.seed, encoder.derivation, encoder.network, encoder.sig_type) == (
+        seed, "m/84h/0h/0h", "main", "ss",
+    )
+
+
 # --- MicroPython display selection: /config.json, same format as the Pi's ---
 
 import json

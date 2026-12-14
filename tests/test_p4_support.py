@@ -1,0 +1,138 @@
+"""P4 support: chip detection, button pins, and the headless serial renderer.
+
+The emu/hardware path is covered separately (firmware build + esp-emu); these
+pin the pure-Python pieces so a later edit can't silently move a P4 button onto
+an SD/UART pin or break the serial screen framing.
+"""
+import pytest
+
+import src.constrained_text_screens as cts
+from src.display_manager import DisplayManager
+from src.input.serial_input import SerialInput
+from src.renderers.serial_renderer import SerialRenderer
+from src.screen_state import ScreenState, ScreenType
+
+
+@pytest.mark.parametrize("uname_machine,expected", [
+    ("Generic ESP32P4 with ESP32-P4", "P4"),
+    ("SeedSigner constrained, ESP32-P4 devkit with ESP32P4", "P4"),
+    ("SeedSigner constrained, ESP32-S3 N16R8 with ESP32S3", "S3"),
+    ("LOLIN S2 Mini with ESP32-S2FN4R2", "S2"),
+    ("ESP32-C3 SuperMini with ESP32-C3FH4", "C3"),
+])
+def test_chip_detection(uname_machine, expected):
+    assert cts._chip(uname_machine) == expected
+
+
+def test_p4_button_map_avoids_sd_uart_usb_and_i2c_pins():
+    pins = dict(cts._BUTTON_PINS["P4"])
+    assert pins["UP"] == 4 and pins["ENTER"] == 10
+    # SDMMC 39-44, I2C 8-9, USB 24-25, UART0 37-38 must stay free.
+    reserved = {8, 9, 24, 25, 37, 38, 39, 40, 41, 42, 43, 44}
+    assert not reserved.intersection(pins.values())
+
+
+def test_serial_renderer_frames_a_full_grid(capsys):
+    renderer = SerialRenderer(rows=16, cols=25)
+    state = ScreenState(ScreenType.MAIN_MENU, {
+        "top_nav": {"title": "Home", "show_back_button": False},
+        "button_list": ["Scan", "Seeds", "Tools", "Settings"],
+    }, visible_rows=15)
+
+    renderer.render(state)
+    out = capsys.readouterr().out
+
+    assert "[SS] screen: main_menu_screen" in out
+    assert "+" + "-" * 25 + "+" in out
+    assert "Scan" in out and "Settings" in out
+    frame_lines = [line for line in out.splitlines() if line.startswith("|")]
+    assert len(frame_lines) == 16
+    assert all(len(line) == 27 for line in frame_lines)
+
+
+@pytest.mark.parametrize("display_type,expected", [
+    ("serial", (16, 25)),
+    ("serial_20x4", (4, 20)),
+    ("serial_16x2", (2, 16)),
+])
+def test_display_manager_builds_serial_renderers(display_type, expected):
+    dm = DisplayManager("config.json")
+    dm.config = {"display": {"type": display_type}}
+    renderer = dm.create_renderer()
+
+    rows, cols = expected
+    assert isinstance(renderer, SerialRenderer)
+    assert (renderer.rows, renderer.cols) == (rows, cols)
+    assert renderer.text_renderer.rows == rows
+    assert renderer.text_renderer.cols == cols
+
+
+def test_serial_renderer_skips_identical_frames(capsys):
+    renderer = SerialRenderer(rows=4, cols=20)
+    state = ScreenState(ScreenType.BUTTON_LIST, {
+        "top_nav": {"title": "Tools", "show_back_button": True},
+        "button_list": ["Sign PSBT", "Address Explorer"],
+    }, visible_rows=3)
+
+    renderer.render(state)
+    renderer.render(state)
+    assert capsys.readouterr().out.count("[SS] screen:") == 1
+
+    state.move_down()
+    renderer.render(state)
+    out = capsys.readouterr().out
+    assert out.count("[SS] screen:") == 1
+    assert "> Address Explorer" in out
+
+
+class FakeStream:
+    def __init__(self, text):
+        self.chars = list(text)
+
+    def read(self, n):
+        return self.chars.pop(0) if self.chars else ""
+
+
+def _serial_input(monkeypatch, text):
+    stream = FakeStream(text)
+    si = SerialInput(stream=stream)
+    monkeypatch.setattr(si, "_readable", lambda: bool(stream.chars))
+    return si, stream
+
+
+def _drain(si, stream):
+    events = []
+    while stream.chars:
+        event = si.read()
+        if event is not None:
+            events.append(event)
+    return events
+
+
+def test_serial_input_maps_letters_enter_and_crlf(monkeypatch):
+    si, stream = _serial_input(monkeypatch, "wasd\r\nq")
+    assert _drain(si, stream) == ["UP", "LEFT", "DOWN", "RIGHT", "ENTER", "KEY1"]
+
+
+def test_serial_input_maps_arrow_escape_sequences(monkeypatch):
+    si, stream = _serial_input(monkeypatch, "\x1b[A\x1b[B\x1b[C\x1b[D")
+    assert _drain(si, stream) == ["UP", "DOWN", "RIGHT", "LEFT"]
+
+
+@pytest.mark.parametrize("instructions,title", [
+    ("< back  |  Scan Transaction", "Load Transaction"),
+    ("< back  |  Scan SeedQR", "Load SeedQR"),
+    ("< back  |  Scan descriptor", "Load Descriptor"),
+    ("< back  |  Scan address QR", "Load Address"),
+    ("< back  |  Scan a QR code", "Load from SD Card"),
+    (None, "Load from SD Card"),
+])
+def test_sd_picker_title_names_the_scan_step(instructions, title):
+    assert cts._sd_picker_title(instructions) == title
+
+
+def test_micropython_sd_paths_do_not_need_os_path():
+    from src.hardware.microsd_mpy import MicroSDManagerMPY
+
+    assert MicroSDManagerMPY._path("tx.psbt") == "/sd/tx.psbt"
+    assert MicroSDManagerMPY._path("/tx.psbt") == "/sd/tx.psbt"

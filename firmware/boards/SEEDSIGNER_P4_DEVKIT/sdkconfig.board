@@ -1,0 +1,17 @@
+# 32 MB PSRAM, 16 MB flash. The P4's PSRAM defaults in IDF 5.5 are already
+# hex mode at 200 MHz (the devkit's part), so only the flash-side settings and
+# the mbedtls options MicroPython's hash bindings need are pinned here.
+
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+# boards/sdkconfig.p4 already selects 16 MB; keep this explicit so a devkit
+# variant can't silently fall back to the 2 MB default.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# modhashlibext.c's ripemd160 type calls mbedtls_ripemd160_*, which ESP-IDF's
+# mbedtls leaves disabled by default. Without this the firmware fails to link.
+CONFIG_MBEDTLS_RIPEMD160_C=y
+
+# The devkit's CH343P bridge is on UART0; USB-Serial/JTAG stays a secondary
+# console so a second cable still shows boot logs without stealing UART0.
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
