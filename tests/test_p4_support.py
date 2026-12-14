@@ -4,6 +4,8 @@ The emu/hardware path is covered separately (firmware build + esp-emu); these
 pin the pure-Python pieces so a later edit can't silently move a P4 button onto
 an SD/UART pin or break the serial screen framing.
 """
+import sys
+
 import pytest
 
 import src.constrained_text_screens as cts
@@ -113,6 +115,70 @@ def test_serial_renderer_skips_identical_frames(capsys):
     out = capsys.readouterr().out
     assert out.count("[SS] screen:") == 1
     assert "> Address Explorer" in out
+
+
+class FakeTTY:
+    def __init__(self, tty=True):
+        self.chunks = []
+        self._tty = tty
+
+    def write(self, text):
+        self.chunks.append(text)
+        return len(text)
+
+    def flush(self):
+        pass
+
+    def isatty(self):
+        return self._tty
+
+    def getvalue(self):
+        return "".join(self.chunks)
+
+
+def _menu_state():
+    return ScreenState(ScreenType.MAIN_MENU, {
+        "top_nav": {"title": "Home", "show_back_button": False},
+        "button_list": ["Scan", "Seeds", "Tools", "Settings"],
+    }, visible_rows=3)
+
+
+def test_serial_renderer_redraws_in_place_on_a_tty(monkeypatch):
+    tty = FakeTTY(tty=True)
+    monkeypatch.setattr(sys, "stdout", tty)
+    renderer = SerialRenderer(rows=4, cols=20)
+    state = _menu_state()
+
+    renderer.render(state)
+    first = tty.getvalue()
+    assert "\x1b[" not in first  # first frame just draws
+
+    tty.chunks.clear()
+    state.move_down()
+    renderer.render(state)
+    second = tty.getvalue()
+    # 4 rows + header + 2 borders = 7 lines to rewind, then clear and redraw.
+    assert "\x1b[7A\x1b[J" in second
+    assert second.count("[SS] screen:") == 1
+
+    # Identical frame again: nothing emitted.
+    tty.chunks.clear()
+    renderer.render(state)
+    assert tty.getvalue() == ""
+
+
+def test_serial_renderer_scrolls_when_not_a_tty(monkeypatch):
+    tty = FakeTTY(tty=False)
+    monkeypatch.setattr(sys, "stdout", tty)
+    renderer = SerialRenderer(rows=4, cols=20)
+    state = _menu_state()
+
+    renderer.render(state)
+    state.move_down()
+    renderer.render(state)
+    out = tty.getvalue()
+    assert "\x1b[" not in out
+    assert out.count("[SS] screen:") == 2
 
 
 class FakeStream:

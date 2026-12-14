@@ -11,6 +11,8 @@ always there.
 Pure Python and MicroPython-safe: no Pillow, no I2C, no framebuf.
 """
 
+import sys
+
 from src.renderers.base_renderer import BaseRenderer
 from src.renderers.text_renderer import TextRenderer
 
@@ -32,6 +34,13 @@ class SerialRenderer(BaseRenderer):
         # animation, so a static screen would otherwise reprint ~50x/sec and
         # saturate the UART. Only emit a frame when its content actually changed.
         self._last_frame = None
+        self._drawn_lines = 0
+
+    def _is_tty(self):
+        try:
+            return sys.stdout.isatty()
+        except Exception:
+            return True
 
     def render(self, state):
         lines = self.text_renderer.render(state)
@@ -39,17 +48,26 @@ class SerialRenderer(BaseRenderer):
         if frame == self._last_frame:
             return
         self._last_frame = frame
+        if self._is_tty() and self._drawn_lines:
+            # Redraw in place: back to the first line of the previous frame,
+            # clear to end of screen, then draw over it. Without this every
+            # animation tick (spinner, marquee) buries another full frame in
+            # the scrollback. Non-TTY output (captured logs) scrolls as before.
+            print("\x1b[%dA\x1b[J" % self._drawn_lines, end="")
+        elif not self._is_tty():
+            print("")  # flush any partial line before the frame
         # The screen name also goes to the log: on a headless device this line is
         # the only way to see which View is up when the UART is a log, not a TTY.
-        print("")  # flush any partial line before the frame
         print("[SS] screen: %s" % state.screen_type)
         border = "+" + "-" * self.cols + "+"
         print(border)
         for line in lines:
             print("|" + line + "|")
         print(border)
+        self._drawn_lines = len(lines) + 3  # header + two borders
 
     def clear(self):
         self._last_frame = None
+        self._drawn_lines = 0
         # ANSI home + clear. Harmless when stdout is a captured log.
         print("\033[H\033[J", end="")
