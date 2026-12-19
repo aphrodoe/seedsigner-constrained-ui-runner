@@ -28,11 +28,11 @@ _initialized = False
 RET_CODE__BACK_BUTTON = 1000
 RET_CODE__POWER_BUTTON = 1001
 
-# Buttons per chip, active-low with internal pull-ups. A list of pairs, not a dict:
-# the first pressed pin wins, so the order must be fixed. The S2 map is the carrier
-# board's (docs/pin_map.md). The C3 SuperMini has no GPIO 15, so ENTER is on 10.
-# The P4 devkit pins avoid the SD lines (39-44), UART0 (37/38), USB (24/25) and the
-# I2C pair (7/8). They are the devkit-header default; docs/pin_map.md has the wiring.
+# Active-low buttons with internal pull-ups. List order sets the priority
+# when several buttons are held. Each chip has a default mapping; P4_PICO
+# selects the Pico's six-button wiring on the same P4 firmware.
+# Both P4 maps leave I2C (7/8), USB (24/25), UART0 (37/38) and SDMMC (39-44)
+# free. See docs/pin_map.md for the header connections.
 _BUTTON_PINS = {
     "S3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 15), ("KEY1", 16)],
     "S2": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10),
@@ -40,6 +40,8 @@ _BUTTON_PINS = {
     "C3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10), ("KEY1", 1)],
     "P4": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 20), ("ENTER", 21),
            ("KEY1", 22), ("KEY2", 23), ("KEY3", 26)],
+    "P4_PICO": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 14),
+                ("ENTER", 15), ("KEY1", 16)],
 }
 
 
@@ -54,25 +56,28 @@ def _chip(uname_machine):
 
 
 class HardwareInput:
-    def __init__(self, serial=False):
+    def __init__(self, serial=False, button_profile=None):
         self.last_pressed = None
         self.last_press_time = 0
         self._serial = None
 
         if IS_MICROPYTHON:
-            if serial:
+            # Serial displays default to keyboard input because unconnected
+            # DevKit pins can trigger phantom presses. The Pico profile uses
+            # GPIO buttons for navigation even when the display is serial.
+            if serial and not button_profile:
                 try:
                     from src.input.serial_input import SerialInput
                     self._serial = SerialInput()
                 except Exception as e:
                     print("constrained_text_screens: serial input unavailable:", e)
             import os
-            # Headless serial boards have no buttons: polling the devkit's
-            # header pins as active-low buttons invents phantom KEY1/ENTER
-            # presses on real hardware (they idle high under emulation).
-            self.pins = [] if serial else [
+            chip = _chip(os.uname().machine)
+            if button_profile is not None and (button_profile != "P4_PICO" or chip != "P4"):
+                raise ValueError("Unsupported button profile for " + chip)
+            self.pins = [] if serial and not button_profile else [
                 (key, machine.Pin(n, machine.Pin.IN, machine.Pin.PULL_UP))
-                for key, n in _BUTTON_PINS[_chip(os.uname().machine)]]
+                for key, n in _BUTTON_PINS[button_profile or chip]]
             self.GPIO = None
         else:
             try:
@@ -112,7 +117,7 @@ class HardwareInput:
                     event = key
                     break
             
-            # Manual debounce for MicroPython polling
+            # Report a new press immediately and repeat held buttons after 300 ms.
             now = time.ticks_ms()
             diff = time.ticks_diff(now, self.last_press_time)
             
@@ -133,19 +138,25 @@ class HardwareInput:
         
         return None
 
-def _mpy_display():
+def _mpy_config():
+    import json
+    try:
+        with open("config.json") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _mpy_display(config=None):
     """The device's display, from the "display" block of config.json on its
     filesystem -- the same format and type names as the Pi's. Without one, a P4
     uses the serial console (a devkit has no panel attached); every other chip
     keeps the 20x4 LCD at 0x27 on I2C0 SCL 9 / SDA 8."""
     import os
-    import json
-    try:
-        with open("config.json") as f:
-            cfg = json.load(f).get("display", {})
-    except (OSError, ValueError):
-        cfg = {}
     is_p4 = _chip(os.uname().machine) == "P4"
+    if config is None:
+        config = _mpy_config()
+    cfg = config.get("display", {})
     kind = cfg.get("type")
     if kind is None:
         kind = "serial" if is_p4 else "lcd_20x4"
@@ -161,7 +172,10 @@ def _mpy_display():
     if isinstance(addr, str):
         addr = int(addr, 16)
     sda, scl = (7, 8) if is_p4 else (8, 9)
-    i2c = machine.I2C(0, scl=machine.Pin(scl), sda=machine.Pin(sda), freq=400000)
+    pico = is_p4 and config.get("button_profile") == "P4_PICO"
+    # The Pico breadboard setup was tested at standard-mode I2C (100 kHz).
+    i2c = machine.I2C(0, scl=machine.Pin(scl), sda=machine.Pin(sda),
+                      freq=100000 if pico else 400000)
     if kind in ("lcd_20x4", "lcd_16x2"):
         from src.drivers.lcd_i2c_mpy import LCDI2CMPY
         cols, rows = (int(n) for n in kind[4:].split("x"))
@@ -170,8 +184,12 @@ def _mpy_display():
         import ssd1306
         from src.drivers.framebuf_mpy import MicroPythonFramebufRenderer
         width, height = (int(n) for n in kind[5:].split("x"))
-        display = MicroPythonFramebufRenderer(ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C),
-                                              width=width, height=height)
+        panel = ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C)
+        if cfg.get("rotation") == 180:
+            # The SSD1306 driver sets both remap bits at startup.
+            # rotate(0) clears them, reversing both axes for a 180° turn.
+            panel.rotate(0)
+        display = MicroPythonFramebufRenderer(panel, width=width, height=height)
         if height == 32:
             display.rows = 3  # the bezel hides the 4th row; display_manager does the same on the Pi
         return display
@@ -186,9 +204,11 @@ def init():
         
     print("constrained_text_screens: init() called by SeedSigner View layer.")
     
+    config = {}
     if IS_MICROPYTHON:
+        config = _mpy_config()
         try:
-            _renderer = _mpy_display()
+            _renderer = _mpy_display(config)
             print("constrained_text_screens: %dx%d display initialized." % (_renderer.cols, _renderer.rows))
         except Exception as e:
             print("constrained_text_screens: Failed to init display on MPY", e)
@@ -198,8 +218,12 @@ def init():
         print(f"constrained_text_screens: CPython display initialized ({manager.config.get('display', {}).get('type')})")
         
     serial_display = bool(getattr(_renderer, "is_serial", False))
-    _hardware_input = HardwareInput(serial=IS_MICROPYTHON and serial_display)
-    if IS_MICROPYTHON and serial_display:
+    _hardware_input = HardwareInput(
+        serial=IS_MICROPYTHON and serial_display,
+        button_profile=config.get("button_profile"))
+    if IS_MICROPYTHON and config.get("button_profile"):
+        print("constrained_text_screens: P4 Pico GPIO buttons.")
+    elif IS_MICROPYTHON and serial_display:
         print("constrained_text_screens: serial keys: w/a/s/d move, Enter select, q back.")
     _initialized = True
 
@@ -335,14 +359,14 @@ def _intercept_run_camera_entropy(*, seed_hash=None):
     }
     state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
     _current_state = state
-    _renderer.render(state)
+    _draw(state)
     
     # Flush pending inputs to avoid auto-dismissal
     clear_result_queue()
     if hasattr(HardwareInput, '_keyboard_hook'):
         while HardwareInput._keyboard_hook.read_event(timeout=0): pass
         
-    time.sleep(0.5) # Network debounce for SSH keyboard emulator
+    time.sleep(0.5)  # Give the user time to release the selection button.
     
     # Wait for user input to clear the warning
     while True:
@@ -398,14 +422,14 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
         }
         state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
         _current_state = state
-        _renderer.render(state)
+        _draw(state)
         
         # Flush pending inputs
         clear_result_queue()
         if hasattr(HardwareInput, '_keyboard_hook'):
             while HardwareInput._keyboard_hook.read_event(timeout=0): pass
             
-        time.sleep(0.5) # Network debounce
+        time.sleep(0.5)
         while True:
             event = poll_for_result()
             if event is not None and event[0] == "button_selected":
@@ -424,9 +448,9 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     
     state = ScreenState(ScreenType.BUTTON_LIST, cfg)
     _current_state = state
-    _renderer.render(state)
+    _draw(state)
     
-    time.sleep(0.5) # Network debounce
+    time.sleep(0.5)
     
     selected_index = None
     while True:
@@ -477,8 +501,8 @@ def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
         MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
         status_text = "XPUB saved to SD Card!"
     elif hasattr(encoder, "data"):
-        # Generic static QR (an address or a signed message): save the payload
-        # verbatim, since there is no panel to display it on.
+        # The text UI exports static QR payloads (addresses or signed messages)
+        # to microSD without rendering a QR image.
         data = encoder.data
         if isinstance(data, str):
             data = data.encode()
@@ -493,14 +517,14 @@ def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
     }
     state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
     _current_state = state
-    _renderer.render(state)
+    _draw(state)
     
     # Flush pending inputs
     clear_result_queue()
     if hasattr(HardwareInput, '_keyboard_hook'):
         while HardwareInput._keyboard_hook.read_event(timeout=0): pass
         
-    time.sleep(0.5) # Network debounce
+    time.sleep(0.5)
     while True:
         event = poll_for_result()
         if event is not None and event[0] == "button_selected":
@@ -537,11 +561,11 @@ def poll_for_result():
     if not _current_state or not _hardware_input or not _renderer:
         return None
         
-    # Read from Pi GPIO buttons (if wired)
+    # Read the configured input source: GPIO buttons or the serial keyboard.
     event = _hardware_input.read()
     
-    # Also read from SSH Terminal Keyboard for easy testing! Only from a terminal:
-    # started by systemd, stdin isn't one, and termios raises.
+    # CPython also accepts keyboard input when stdin is a terminal. Under
+    # systemd, stdin may lack the terminal settings required by termios.
     if not event and not IS_MICROPYTHON and sys.stdin.isatty():
         from src.input.keyboard_input import KeyboardInput
         if not hasattr(HardwareInput, '_keyboard_hook'):

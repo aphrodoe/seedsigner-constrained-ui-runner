@@ -325,6 +325,7 @@ import json
 class FakeI2C:
     def __init__(self, *args, **kwargs):
         self.writes = []
+        self.options = kwargs
 
     def writeto(self, addr, data):
         self.writes.append(addr)
@@ -333,6 +334,11 @@ class FakeI2C:
 class FakeSSD1306:
     def __init__(self, width, height, i2c, addr=0x3C):
         self.width, self.height, self.addr = width, height, addr
+        self.i2c = i2c
+        self.remap = 1
+
+    def rotate(self, value):
+        self.remap = value
 
     def fill(self, c): pass
     def text(self, s, x, y, c): pass
@@ -367,6 +373,17 @@ def test_mpy_lcd_from_config(mpy, kind, rows, cols):
 def test_mpy_oled_128x64(mpy):
     display = mpy({"type": "oled_128x64"})
     assert (display.rows, display.cols, display.display.addr) == (8, 16, 0x3C)
+
+
+def test_pico_oled_wiring_and_rotation(mpy, tmp_path, monkeypatch):
+    monkeypatch.setattr("os.uname", lambda: types.SimpleNamespace(machine="ESP32P4"))
+    (tmp_path / "config.json").write_text(json.dumps({
+        "button_profile": "P4_PICO",
+        "display": {"type": "oled_128x64", "rotation": 180},
+    }))
+    panel = cts._mpy_display().display
+    assert panel.i2c.options == {"sda": 7, "scl": 8, "freq": 100000}
+    assert panel.remap == 0
 
 
 def test_mpy_oled_128x32_keeps_three_rows_like_the_pi(mpy):

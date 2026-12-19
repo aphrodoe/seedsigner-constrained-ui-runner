@@ -60,9 +60,8 @@ def test_mpy_i2c_display_pins(monkeypatch, tmp_path, mcu, sda, scl):
 
 
 def test_serial_hardware_input_ignores_gpio_buttons(monkeypatch):
-    # Regression (real P4 hardware): floating header pins read active-low and
-    # bounced every screen back to the main menu. Serial input must not poll
-    # GPIO at all; non-serial boards keep their button pins.
+    # Floating pins on the P4 DevKit sent every screen back to the main menu.
+    # Without a button profile, a serial display must leave GPIO untouched.
     import sys
     import types
 
@@ -87,6 +86,50 @@ def test_serial_hardware_input_ignores_gpio_buttons(monkeypatch):
 
     button_input = cts.HardwareInput(serial=False)
     assert button_input.pins and created
+
+
+def test_pico_buttons_replace_serial_keyboard(monkeypatch, tmp_path):
+    import types
+
+    held = set()
+
+    class Pin:
+        IN, PULL_UP = 0, 1
+
+        def __init__(self, n, mode, pull):
+            assert (mode, pull) == (self.IN, self.PULL_UP)
+            self.n = n
+
+        def value(self):
+            return int(self.n not in held)
+
+    monkeypatch.setattr(cts, "IS_MICROPYTHON", True)
+    monkeypatch.setattr(cts, "machine", types.SimpleNamespace(Pin=Pin), raising=False)
+    monkeypatch.setattr("os.uname", lambda: types.SimpleNamespace(machine="Pico with ESP32P4"))
+    monkeypatch.setattr(cts.time, "ticks_ms", lambda: 100, raising=False)
+    monkeypatch.setattr(cts.time, "ticks_diff", lambda a, b: a - b, raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.json").write_text(
+        '{"display":{"type":"serial"},"button_profile":"P4_PICO"}')
+    monkeypatch.setattr(cts, "_initialized", False)
+    monkeypatch.setattr(cts, "_renderer", None)
+    monkeypatch.setattr(cts, "_hardware_input", None)
+    cts.init()
+    assert isinstance(cts._renderer, SerialRenderer)
+    inp = cts._hardware_input
+    assert inp._serial is None
+    assert inp.read() is None
+    assert len(inp.pins) == 6
+    for n, name in [(16, "KEY1"), (6, "LEFT"), (15, "ENTER"),
+                    (14, "RIGHT"), (4, "UP"), (5, "DOWN")]:
+        held.add(n)
+        assert inp.read() == name
+        assert inp.read() is None
+        held.clear()
+        assert inp.read() is None
+    monkeypatch.setattr("os.uname", lambda: types.SimpleNamespace(machine="ESP32S3"))
+    with pytest.raises(ValueError):
+        cts.HardwareInput(serial=True, button_profile="P4_PICO")
 
 
 def test_serial_renderer_frames_a_full_grid(capsys):
