@@ -294,6 +294,29 @@ def test_display_writes_xpub(sd_bridge):
     assert sd_bridge._sd["writes"] == [("xpub.txt", b"xpub/m/84h/0h/0h/main")]
 
 
+def test_display_writes_generic_qr_payload(sd_bridge):
+    encoder = types.SimpleNamespace(data="bc1qexample")
+    sd_bridge._intercept_run_qr_display_screen(encoder)
+    assert sd_bridge._sd["writes"] == [("qr_data.txt", b"bc1qexample")]
+
+
+def test_qr_encoder_standins_keep_the_data_the_sd_writer_needs():
+    encode_qr = types.SimpleNamespace()
+    cts._install_qr_encoder_standins(encode_qr)
+
+    psbt = types.SimpleNamespace(serialize=lambda: b"signed")
+    assert encode_qr.UrPsbtQrEncoder(psbt=psbt, qr_density=3).psbt is psbt
+
+    seed = object()
+    encoder = encode_qr.UrXpubQrEncoder(
+        seed=seed, derivation="m/84h/0h/0h", network="main",
+        sig_type="ss", qr_density=3,
+    )
+    assert (encoder.seed, encoder.derivation, encoder.network, encoder.sig_type) == (
+        seed, "m/84h/0h/0h", "main", "ss",
+    )
+
+
 # --- MicroPython display selection: /config.json, same format as the Pi's ---
 
 import json
@@ -302,6 +325,7 @@ import json
 class FakeI2C:
     def __init__(self, *args, **kwargs):
         self.writes = []
+        self.options = kwargs
 
     def writeto(self, addr, data):
         self.writes.append(addr)
@@ -310,6 +334,11 @@ class FakeI2C:
 class FakeSSD1306:
     def __init__(self, width, height, i2c, addr=0x3C):
         self.width, self.height, self.addr = width, height, addr
+        self.i2c = i2c
+        self.remap = 1
+
+    def rotate(self, value):
+        self.remap = value
 
     def fill(self, c): pass
     def text(self, s, x, y, c): pass
@@ -344,6 +373,17 @@ def test_mpy_lcd_from_config(mpy, kind, rows, cols):
 def test_mpy_oled_128x64(mpy):
     display = mpy({"type": "oled_128x64"})
     assert (display.rows, display.cols, display.display.addr) == (8, 16, 0x3C)
+
+
+def test_pico_oled_wiring_and_rotation(mpy, tmp_path, monkeypatch):
+    monkeypatch.setattr("os.uname", lambda: types.SimpleNamespace(machine="ESP32P4"))
+    (tmp_path / "config.json").write_text(json.dumps({
+        "button_profile": "P4_PICO",
+        "display": {"type": "oled_128x64", "rotation": 180},
+    }))
+    panel = cts._mpy_display().display
+    assert panel.i2c.options == {"sda": 7, "scl": 8, "freq": 100000}
+    assert panel.remap == 0
 
 
 def test_mpy_oled_128x32_keeps_three_rows_like_the_pi(mpy):

@@ -32,6 +32,17 @@ class DisplayManager:
             from src.renderers.lcd_hardware_renderer import LCDHardwareRenderer
             return LCDHardwareRenderer(rows=4, cols=20)
 
+        # ── Headless serial console (P4 devkit, CI, no panel) ────────
+        elif display_type == "serial":
+            from src.renderers.serial_renderer import SerialRenderer
+            cfg = self.config.get("display", {})
+            return SerialRenderer(rows=int(cfg.get("rows", 16)),
+                                  cols=int(cfg.get("cols", 25)))
+        elif display_type.startswith("serial_"):
+            from src.renderers.serial_renderer import SerialRenderer
+            cols, rows = (int(n) for n in display_type[len("serial_"):].split("x"))
+            return SerialRenderer(rows=rows, cols=cols)
+
         # ── Terminal simulators (Tier 0–3) ───────────────────────────
         elif display_type == "lcd_16x2_sim":
             from src.renderers.lcd_simulator_renderer import LCDSimulatorRenderer

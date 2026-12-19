@@ -1,10 +1,10 @@
 # Pin map
 
-Which GPIO does what on each ESP32 board. The S2 Mini map is the carrier board's:
-the schematic is drawn from it. The button maps are in the bridge
-(`_BUTTON_PINS` in `src/constrained_text_screens.py`), which picks one by the chip it
-runs on. Buttons are active-low with internal pull-ups: one side to the GPIO, the
-other to GND.
+The bridge (`_BUTTON_PINS` in `src/constrained_text_screens.py`) selects a
+default button map by chip. On the ESP32-P4, set `button_profile` to `P4_PICO`
+to use the Pico wiring. Buttons are active-low with internal pull-ups: connect
+one side to the GPIO and the other to GND. The carrier schematic uses the S2
+Mini map.
 
 ## ESP32-S2 Mini (the carrier)
 
@@ -86,15 +86,73 @@ octal PSRAM on the N16R8.
 |---|---|---|---|---|---|---|---|
 | 4 | 5 | 6 | 7 | 15 | 16 | 8 | 9 |
 
+## ESP32-P4 devkit (headless)
+
+The Waveshare ESP32-P4-WIFI6-DEV-KIT has no panel and no camera. Its default display
+is the 25×16 text console on UART0, the CH343P USB bridge, so no display wiring is
+needed. The P4 itself has no radio; the devkit's C6 companion is left unused.
+
+By default, a serial display uses keyboard input over UART. For a wired display
+and buttons, these are the connections on the Waveshare
+[WIFI6-DEV-KIT](https://www.waveshare.com/w/upload/f/f8/ESP32-P4-WIFI6-DEV-KIT-details-inter.jpg)
+and [Module-DEV-KIT](https://www.waveshare.com/img/devkit/ESP32-P4-Module-DEV-KIT/ESP32-P4-Module-DEV-KIT-details-intro.jpg).
+Connect each normally open button between its GPIO and GND.
+
+| | UP | DOWN | LEFT | RIGHT | ENTER | KEY1 (Back) | KEY2 | KEY3 | SDA | SCL |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPIO | 4 | 5 | 6 | 20 | 21 | 22 | 23 | 26 | 7 | 8 |
+| Header pin | 18 | 16 | 15 | 13 | 11 | 12 | 7 | 31 | 3 | 5 |
+
+The microSD slot uses SDMMC slot 0 (IOMUX): CLK 43, CMD 44, D0–D3 39–42. Its VDD is
+the P4's on-chip LDO4; `firmware/boards/SEEDSIGNER_P4_DEVKIT/board_init.c` powers it
+at 3.3 V before MicroPython starts, because `machine.SDCard` has no API for that
+rail. UART0 is on 37/38 and native USB on 24/25, so the button map stays clear of
+both.
+
+The same W/A/S/D + Enter + Q keys work over the serial terminal. Verified in
+esp-emu and on the physical devkit: boot, card mount, PSBT + SeedQR load, review,
+sign, and save. The DevKit button and I²C wiring still needs a hardware test.
+
+## Waveshare ESP32-P4-Pico-M (standalone flash)
+
+Use the `SEEDSIGNER_P4_DEVKIT` firmware. The Pico's two-leg switches connect
+each GPIO to a shared GND. The inputs use internal pull-ups. In breadboard
+order, starting closest to the Pico:
+
+| BACK (KEY1) | LEFT | ENTER | RIGHT | UP | DOWN |
+|---|---|---|---|---|---|
+| 16 | 6 | 15 | 14 | 4 | 5 |
+
+On the **MicroPython filesystem**, set `/config.json` to:
+
+```json
+{"display":{"type":"serial"},"button_profile":"P4_PICO"}
+```
+
+Run `import mpy_launcher; mpy_launcher.main()` at the REPL or put that line
+in `/main.py` for startup. The controller runs on the Pico. UART0 at 115200
+shows the 25×16 UI; navigation comes from the switches. Omit `button_profile`
+to restore keyboard input on a serial-only devkit. The SD card remains on
+SDMMC slot 0.
+
+For the 128×64 SSD1306 with its header below the screen, use this instead:
+
+```json
+{"display":{"type":"oled_128x64","i2c_address":"0x3C","rotation":180},"button_profile":"P4_PICO"}
+```
+
+Connect GND to GND, VDD to 3V3, SCK to GPIO8 and SDA to GPIO7.
+The Pico profile uses 100 kHz I²C. Omit `rotation` for a top-mounted header.
+
 ## Status
 
-- **Buttons:** done in the bridge for all three chips. Checked on an S2 Mini
-  (KEY1 and ENTER); not yet on the S3 or C3.
-- **SPI display and MicroSD on the ESP32:** pins assigned, no code yet. On the ESP32
-  the app asks the bridge (`sd_ensure`, `sd_live`, `sd_poll`) to mount the card, and
-  the bridge doesn't provide those yet, so the app sees no card. On the S2 this will
-  be `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`. The S2 has no SDMMC
-  host, so SPI mode is the only option.
+- **Buttons:** all six GPIO buttons were tested on the P4 Pico. KEY1 and ENTER
+  were tested on the S2 Mini. The P4 DevKit was tested with serial keyboard
+  input. Its GPIO buttons and those on the S3 and C3 still need hardware tests.
+- **SPI display and MicroSD on the ESP32:** the P4's SDMMC slot-0 card mounts at
+  `/sd` through `src/hardware/microsd_mpy.py`. The S2 still needs its SPI-mode path:
+  `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`, since it has no SDMMC
+  host. SPI display wiring remains to be implemented.
 
 ## Carrier circuit
 
