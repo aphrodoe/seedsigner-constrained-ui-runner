@@ -31,11 +31,15 @@ RET_CODE__POWER_BUTTON = 1001
 # Buttons per chip, active-low with internal pull-ups. A list of pairs, not a dict:
 # the first pressed pin wins, so the order must be fixed. The S2 map is the carrier
 # board's (docs/pin_map.md). The C3 SuperMini has no GPIO 15, so ENTER is on 10.
+# The P4 devkit pins avoid the SD lines (39-44), UART0 (37/38), USB (24/25) and the
+# I2C pair (7/8). They are the devkit-header default; docs/pin_map.md has the wiring.
 _BUTTON_PINS = {
     "S3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 15), ("KEY1", 16)],
     "S2": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10),
            ("KEY1", 1), ("KEY2", 2), ("KEY3", 3)],
     "C3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10), ("KEY1", 1)],
+    "P4": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 20), ("ENTER", 21),
+           ("KEY1", 22), ("KEY2", 23), ("KEY3", 26)],
 }
 
 
@@ -43,21 +47,32 @@ def _chip(uname_machine):
     """The chip from os.uname().machine, "<board name> with <MCU name>". Keyed on the
     MCU, not the board name: the PSRAM-off S3 build is called "C3-proxy"."""
     mcu = uname_machine.rsplit(" with ", 1)[-1].replace("-", "").upper()
-    for chip in ("S2", "C3"):
+    for chip in ("S2", "P4", "C3"):
         if mcu.startswith("ESP32" + chip):
             return chip
     return "S3"
 
 
 class HardwareInput:
-    def __init__(self):
+    def __init__(self, serial=False):
         self.last_pressed = None
         self.last_press_time = 0
-        
+        self._serial = None
+
         if IS_MICROPYTHON:
+            if serial:
+                try:
+                    from src.input.serial_input import SerialInput
+                    self._serial = SerialInput()
+                except Exception as e:
+                    print("constrained_text_screens: serial input unavailable:", e)
             import os
-            self.pins = [(key, machine.Pin(n, machine.Pin.IN, machine.Pin.PULL_UP))
-                         for key, n in _BUTTON_PINS[_chip(os.uname().machine)]]
+            # Headless serial boards have no buttons: polling the devkit's
+            # header pins as active-low buttons invents phantom KEY1/ENTER
+            # presses on real hardware (they idle high under emulation).
+            self.pins = [] if serial else [
+                (key, machine.Pin(n, machine.Pin.IN, machine.Pin.PULL_UP))
+                for key, n in _BUTTON_PINS[_chip(os.uname().machine)]]
             self.GPIO = None
         else:
             try:
@@ -85,6 +100,11 @@ class HardwareInput:
                 self.buttons = None
 
     def read(self):
+        if self._serial is not None:
+            event = self._serial.read()
+            if event:
+                return event
+
         if IS_MICROPYTHON:
             event = None
             for key, pin in self.pins:
@@ -115,19 +135,33 @@ class HardwareInput:
 
 def _mpy_display():
     """The device's display, from the "display" block of config.json on its
-    filesystem -- the same format and type names as the Pi's. Without one, a 20x4
-    LCD at 0x27. I2C0 on SCL 9 / SDA 8."""
+    filesystem -- the same format and type names as the Pi's. Without one, a P4
+    uses the serial console (a devkit has no panel attached); every other chip
+    keeps the 20x4 LCD at 0x27 on I2C0 SCL 9 / SDA 8."""
+    import os
     import json
     try:
         with open("config.json") as f:
             cfg = json.load(f).get("display", {})
     except (OSError, ValueError):
         cfg = {}
-    kind = cfg.get("type", "lcd_20x4")
+    is_p4 = _chip(os.uname().machine) == "P4"
+    kind = cfg.get("type")
+    if kind is None:
+        kind = "serial" if is_p4 else "lcd_20x4"
+    if kind == "serial" or kind.startswith("serial_"):
+        from src.renderers.serial_renderer import SerialRenderer
+        if kind == "serial":
+            rows = int(cfg.get("rows", 16))
+            cols = int(cfg.get("cols", 25))
+        else:
+            cols, rows = (int(n) for n in kind[len("serial_"):].split("x"))
+        return SerialRenderer(rows=rows, cols=cols)
     addr = cfg.get("i2c_address")
     if isinstance(addr, str):
         addr = int(addr, 16)
-    i2c = machine.I2C(0, scl=machine.Pin(9), sda=machine.Pin(8), freq=400000)
+    sda, scl = (7, 8) if is_p4 else (8, 9)
+    i2c = machine.I2C(0, scl=machine.Pin(scl), sda=machine.Pin(sda), freq=400000)
     if kind in ("lcd_20x4", "lcd_16x2"):
         from src.drivers.lcd_i2c_mpy import LCDI2CMPY
         cols, rows = (int(n) for n in kind[4:].split("x"))
@@ -163,44 +197,73 @@ def init():
         _renderer = manager.create_renderer()
         print(f"constrained_text_screens: CPython display initialized ({manager.config.get('display', {}).get('type')})")
         
-    _hardware_input = HardwareInput()
+    serial_display = bool(getattr(_renderer, "is_serial", False))
+    _hardware_input = HardwareInput(serial=IS_MICROPYTHON and serial_display)
+    if IS_MICROPYTHON and serial_display:
+        print("constrained_text_screens: serial keys: w/a/s/d move, Enter select, q back.")
     _initialized = True
 
-    # Monkey-patch lvgl_screen_runner to intercept optical flows
+    # Monkey-patch lvgl_screen_runner to intercept optical flows. On MicroPython
+    # this is the only patch that matters: the camera/QR entry points live in this
+    # module, and the bridge implements them against the microSD card.
     try:
         import seedsigner.gui.lvgl_screen_runner as runner
         runner.run_camera_scan = _intercept_run_camera_scan
         runner.run_camera_entropy = _intercept_run_camera_entropy
         runner.run_qr_display_screen = _intercept_run_qr_display_screen
-        
-        # Prevent upstream Renderer from trying to claim SPI0 for ST7789
-        from seedsigner.hardware.displays.display_driver import DisplayDriverFactory
-        class DummyDisplay:
-            width = 240
-            height = 240
-            def show_image(self, *args, **kwargs): pass
-            def clear(self, *args, **kwargs): pass
-            def show(self, *args, **kwargs): pass
-        DisplayDriverFactory.instantiate_display_driver = lambda *args, **kwargs: DummyDisplay()
-        
-        # Patch UR encoders to avoid cUR dependency crash on Pi
-        import seedsigner.models.encode_qr
-        class DummyPsbtEncoder:
-            def __init__(self, psbt, **kwargs):
-                self.psbt = psbt
-        seedsigner.models.encode_qr.UrPsbtQrEncoder = DummyPsbtEncoder
-        
-        class DummyXpubEncoder:
-            def __init__(self, seed, derivation, network, sig_type, **kwargs):
-                self.seed = seed
-                self.derivation = derivation
-                self.network = network
-                self.sig_type = sig_type
-        seedsigner.models.encode_qr.UrXpubQrEncoder = DummyXpubEncoder
-        
-        print("constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.")
+        print("constrained_text_screens: monkey-patched lvgl_screen_runner optical flows.")
     except ImportError:
         pass
+
+    try:
+        _install_qr_encoder_standins()
+    except ImportError:
+        pass
+
+    if not IS_MICROPYTHON:
+        # CPython-only: stop upstream's PIL/ST7789 path claiming SPI0.
+        try:
+            from seedsigner.hardware.displays.display_driver import DisplayDriverFactory
+            class DummyDisplay:
+                width = 240
+                height = 240
+                def show_image(self, *args, **kwargs): pass
+                def clear(self, *args, **kwargs): pass
+                def show(self, *args, **kwargs): pass
+            DisplayDriverFactory.instantiate_display_driver = lambda *args, **kwargs: DummyDisplay()
+
+            print("constrained_text_screens: monkey-patched upstream display driver.")
+        except ImportError:
+            pass
+
+
+def _install_qr_encoder_standins(encode_qr=None):
+    """Replace the cUR-backed UR encoders with data-only stand-ins.
+
+    `run_qr_display_screen` is always routed to `_intercept_run_qr_display_screen`
+    on this constrained UI, and that writer only reads `encoder.psbt` (PSBT) or
+    the xpub inputs. Constructing a real encoder would fountain-encode a UR and,
+    on MicroPython, require the native cUR module (`uUR`), which the crypto-only
+    firmware build deliberately does not link. The stand-ins keep the upstream
+    views' constructors working while the microSD writer does the actual export.
+    CPython has no cUR either, so it needs them too.
+    """
+    if encode_qr is None:
+        import seedsigner.models.encode_qr as encode_qr
+
+    class PsbtEncoderStandIn:
+        def __init__(self, psbt, **kwargs):
+            self.psbt = psbt
+
+    class XpubEncoderStandIn:
+        def __init__(self, seed, derivation, network, sig_type, **kwargs):
+            self.seed = seed
+            self.derivation = derivation
+            self.network = network
+            self.sig_type = sig_type
+
+    encode_qr.UrPsbtQrEncoder = PsbtEncoderStandIn
+    encode_qr.UrXpubQrEncoder = XpubEncoderStandIn
 
 # --- LVGL Stubs for unmodified upstream SeedSigner ---
 def native_display_init(width=0, height=0):
@@ -216,12 +279,55 @@ def set_camera_rotation(degrees):
 def set_screensaver_timeout(ms):
     pass
 
+
+# --- microSD: kernel mount on the Pi, block device on MicroPython -------------
+
+def _sd_manager():
+    """The microSD manager for this platform: CPython's mount(8)-based one, or
+    MicroPython's machine.SDCard one. Both expose the same classmethod API."""
+    if IS_MICROPYTHON:
+        from src.hardware.microsd_mpy import MicroSDManagerMPY
+        return MicroSDManagerMPY
+    from src.hardware.microsd import MicroSDManager
+    return MicroSDManager
+
+
+# SeedSigner's MicroSD facade calls these three on ESP32 via
+# `import seedsigner_lvgl_screens as _facade`; the bridge is that module.
+def sd_ensure():
+    if not IS_MICROPYTHON:
+        return True
+    try:
+        return _sd_manager().ensure_mounted()
+    except Exception:
+        return False
+
+
+def sd_live():
+    if not IS_MICROPYTHON:
+        return True
+    try:
+        return _sd_manager().is_live()
+    except Exception:
+        return False
+
+
+def sd_poll():
+    if not IS_MICROPYTHON:
+        return None
+    try:
+        return _sd_manager().poll()
+    except Exception:
+        return None
+
+
 # --- Optical Flow Interception ---
 def _intercept_run_camera_entropy(*, seed_hash=None):
     global _current_state
     from src.screen_state import ScreenState, ScreenType
     # Fallback to Dice for constrained displays
     cfg = {
+        "top_nav": {"title": "Camera Offline"},
         "title": "Camera Offline",
         "text": "Image Entropy is not supported on this hardware. Please use Dice Rolls.",
         "status_type": "warning",
@@ -248,10 +354,32 @@ def _intercept_run_camera_entropy(*, seed_hash=None):
         
     return None # Upstream treats None as Cancelled and returns gracefully
 
+def _sd_picker_title(instructions_text):
+    """Name the SD picker after the scan step it replaces.
+
+    The camera overlay knows whether it is loading a transaction, a SeedQR, a
+    descriptor, etc. only through its instruction line. On a headless device the
+    title is the sole cue for which step is running, and several flows show a
+    picker in a row.
+    """
+    text = (instructions_text or "").lower()
+    if "transaction" in text or "psbt" in text:
+        return "Load Transaction"
+    if "seedqr" in text or "seed qr" in text:
+        return "Load SeedQR"
+    if "descriptor" in text:
+        return "Load Descriptor"
+    if "address" in text:
+        return "Load Address"
+    if "message" in text:
+        return "Load Message"
+    return "Load from SD Card"
+
+
 def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     global _current_state
     try:
-        from src.hardware.microsd import MicroSDManager
+        MicroSDManager = _sd_manager()
     except ImportError:
         class MicroSDManager:
             @classmethod
@@ -262,6 +390,7 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     files = MicroSDManager.list_files()
     if not files:
         cfg = {
+            "top_nav": {"title": "No SD Card", "show_back_button": True},
             "title": "No SD Card",
             "text": "Please insert an SD card with .psbt or .json files.",
             "status_type": "error",
@@ -286,8 +415,10 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
         
     # Build list for user
     button_data = [{"text": f} for f in files]
+    picker_title = _sd_picker_title(instructions_text)
     cfg = {
-        "title": "Load from SD Card",
+        "top_nav": {"title": picker_title, "show_back_button": True},
+        "title": picker_title,
         "button_data": button_data
     }
     
@@ -325,14 +456,14 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
 def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
     global _current_state
     try:
-        from src.hardware.microsd import MicroSDManager
+        MicroSDManager = _sd_manager()
     except ImportError:
         class MicroSDManager:
             @classmethod
             def write_file(cls, name, data): pass
             
-    status_text = "Data written to SD Card."
-    
+    status_text = "QR data saved to SD Card."
+
     if hasattr(encoder, "psbt"):
         psbt_bytes = encoder.psbt.serialize()
         MicroSDManager.write_file("signed_tx.psbt", psbt_bytes)
@@ -345,8 +476,16 @@ def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
                              getattr(encoder, "sig_type", ""))
         MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
         status_text = "XPUB saved to SD Card!"
+    elif hasattr(encoder, "data"):
+        # Generic static QR (an address or a signed message): save the payload
+        # verbatim, since there is no panel to display it on.
+        data = encoder.data
+        if isinstance(data, str):
+            data = data.encode()
+        MicroSDManager.write_file("qr_data.txt", data)
         
     cfg = {
+        "top_nav": {"title": "Success"},
         "title": "Success",
         "text": status_text,
         "status_type": "success",
@@ -477,10 +616,11 @@ def poll_for_result():
         
     if needs_render:
         _draw(_current_state)
-    # Polling should not block heavily, but a small sleep prevents thrashing
-    if not IS_MICROPYTHON:
-        time.sleep(0.01)
-        
+    # Polling should not block heavily; a short sleep caps the loop at ~100 Hz
+    # and keeps a headless serial console from flooding the UART (marquee frames
+    # otherwise re-render every tick) without hurting button latency.
+    time.sleep(0.01)
+
     return result_tuple
 
 # Generate dynamic builder functions for all ScreenTypes.

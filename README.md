@@ -127,7 +127,12 @@ python3 run_seedsigner.py     # the real app, on the display set in config.json
 
 **ESP32:** `firmware/build.sh SEEDSIGNER_S2_MINI` builds MicroPython with native
 secp256k1 and SHA-512 and the app frozen in. Boards: `SEEDSIGNER_S3_DEVKIT`,
-`SEEDSIGNER_S2_MINI`, `SEEDSIGNER_C3_SUPERMINI`.
+`SEEDSIGNER_S2_MINI`, `SEEDSIGNER_C3_SUPERMINI`, `SEEDSIGNER_P4_DEVKIT`.
+
+The P4 devkit is headless: no panel, no radio (the C6 companion is unused), and a
+25×16 text console on UART0 by default. Put `tx.psbt` and `seed.txt` on a FAT card
+in the microSD slot and drive the same W/A/S/D + Enter + Q keys over the serial
+terminal.
 
 **No hardware:** the dual runner shows the LVGL screenshots next to live 16×2, 20×4,
 16×8 and 25×16 text simulators (W/A/S/D to move, Space to select):
