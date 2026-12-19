@@ -92,9 +92,16 @@ The Waveshare ESP32-P4-WIFI6-DEV-KIT has no panel and no camera. Its default dis
 is the 25×16 text console on UART0, the CH343P USB bridge, so no display wiring is
 needed. The P4 itself has no radio; the devkit's C6 companion is left unused.
 
-| UP | DOWN | LEFT | RIGHT | ENTER | KEY1 | KEY2 | KEY3 | SDA | SCL |
-|---|---|---|---|---|---|---|---|---|---|
-| 4 | 5 | 6 | 7 | 10 | 11 | 12 | 13 | 8 | 9 |
+With a serial display, the bridge reads only the terminal. For a wired display
+and buttons, these are the connections on the Waveshare
+[WIFI6-DEV-KIT](https://www.waveshare.com/w/upload/f/f8/ESP32-P4-WIFI6-DEV-KIT-details-inter.jpg)
+and [Module-DEV-KIT](https://www.waveshare.com/img/devkit/ESP32-P4-Module-DEV-KIT/ESP32-P4-Module-DEV-KIT-details-intro.jpg).
+Connect each normally open button between its GPIO and GND.
+
+| | UP | DOWN | LEFT | RIGHT | ENTER | KEY1 (Back) | KEY2 | KEY3 | SDA | SCL |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GPIO | 4 | 5 | 6 | 20 | 21 | 22 | 23 | 26 | 7 | 8 |
+| Header pin | 18 | 16 | 15 | 13 | 11 | 12 | 7 | 31 | 3 | 5 |
 
 The microSD slot uses SDMMC slot 0 (IOMUX): CLK 43, CMD 44, D0–D3 39–42. Its VDD is
 the P4's on-chip LDO4; `firmware/boards/SEEDSIGNER_P4_DEVKIT/board_init.c` powers it
@@ -103,8 +110,8 @@ rail. UART0 is on 37/38 and native USB on 24/25, so the button map stays clear o
 both.
 
 The same W/A/S/D + Enter + Q keys work over the serial terminal. Verified in
-esp-emu: boot, card mount, PSBT + SeedQR load, review, sign, and save. GPIO buttons
-and the physical card slot still need a hardware run.
+esp-emu and on the physical devkit: boot, card mount, PSBT + SeedQR load, review,
+sign, and save. The DevKit button and I²C wiring still needs a hardware test.
 
 ## Status
 

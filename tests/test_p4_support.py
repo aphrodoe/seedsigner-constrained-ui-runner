@@ -26,12 +26,37 @@ def test_chip_detection(uname_machine, expected):
     assert cts._chip(uname_machine) == expected
 
 
-def test_p4_button_map_avoids_sd_uart_usb_and_i2c_pins():
-    pins = dict(cts._BUTTON_PINS["P4"])
-    assert pins["UP"] == 4 and pins["ENTER"] == 10
-    # SDMMC 39-44, I2C 8-9, USB 24-25, UART0 37-38 must stay free.
-    reserved = {8, 9, 24, 25, 37, 38, 39, 40, 41, 42, 43, 44}
-    assert not reserved.intersection(pins.values())
+def test_p4_buttons_use_distinct_header_pins():
+    # Waveshare 40-pin header, excluding I2C (7/8), USB (24/25) and UART0
+    # (37/38). SDMMC (39-44) and GPIO9-13 aren't broken out.
+    available = {0, 1, 2, 3, 4, 5, 6, 20, 21, 22, 23, 26, 27, 32, 33,
+                 36, 45, 46, 47, 48, 53, 54}
+    pins = [pin for _, pin in cts._BUTTON_PINS["P4"]]
+    assert len(set(pins)) == len(pins) == 8
+    assert set(pins) <= available
+
+
+@pytest.mark.parametrize("mcu,sda,scl", [("ESP32P4", 7, 8), ("ESP32S3", 8, 9)])
+def test_mpy_i2c_display_pins(monkeypatch, tmp_path, mcu, sda, scl):
+    import types
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("os.uname", lambda: types.SimpleNamespace(machine=mcu))
+    calls = []
+
+    class Bus:
+        def __init__(self, bus, **kwargs):
+            calls.append((bus, kwargs["sda"], kwargs["scl"]))
+
+    monkeypatch.setattr(cts, "machine", types.SimpleNamespace(Pin=int, I2C=Bus), raising=False)
+    monkeypatch.setitem(sys.modules, "ssd1306", types.SimpleNamespace(
+        SSD1306_I2C=lambda *args, **kwargs: object()))
+    if mcu == "ESP32P4":
+        assert cts._mpy_display().is_serial
+        assert not calls
+    (tmp_path / "config.json").write_text('{"display":{"type":"oled_128x64"}}')
+    cts._mpy_display()
+    assert calls == [(0, sda, scl)]
 
 
 def test_serial_hardware_input_ignores_gpio_buttons(monkeypatch):

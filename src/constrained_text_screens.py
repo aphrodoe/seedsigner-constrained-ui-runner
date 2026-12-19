@@ -32,14 +32,14 @@ RET_CODE__POWER_BUTTON = 1001
 # the first pressed pin wins, so the order must be fixed. The S2 map is the carrier
 # board's (docs/pin_map.md). The C3 SuperMini has no GPIO 15, so ENTER is on 10.
 # The P4 devkit pins avoid the SD lines (39-44), UART0 (37/38), USB (24/25) and the
-# I2C pair (8/9). They are the devkit-header default; docs/pin_map.md has the wiring.
+# I2C pair (7/8). They are the devkit-header default; docs/pin_map.md has the wiring.
 _BUTTON_PINS = {
     "S3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 15), ("KEY1", 16)],
     "S2": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10),
            ("KEY1", 1), ("KEY2", 2), ("KEY3", 3)],
     "C3": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10), ("KEY1", 1)],
-    "P4": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 7), ("ENTER", 10),
-           ("KEY1", 11), ("KEY2", 12), ("KEY3", 13)],
+    "P4": [("UP", 4), ("DOWN", 5), ("LEFT", 6), ("RIGHT", 20), ("ENTER", 21),
+           ("KEY1", 22), ("KEY2", 23), ("KEY3", 26)],
 }
 
 
@@ -145,9 +145,10 @@ def _mpy_display():
             cfg = json.load(f).get("display", {})
     except (OSError, ValueError):
         cfg = {}
+    is_p4 = _chip(os.uname().machine) == "P4"
     kind = cfg.get("type")
     if kind is None:
-        kind = "serial" if _chip(os.uname().machine) == "P4" else "lcd_20x4"
+        kind = "serial" if is_p4 else "lcd_20x4"
     if kind == "serial" or kind.startswith("serial_"):
         from src.renderers.serial_renderer import SerialRenderer
         if kind == "serial":
@@ -159,7 +160,8 @@ def _mpy_display():
     addr = cfg.get("i2c_address")
     if isinstance(addr, str):
         addr = int(addr, 16)
-    i2c = machine.I2C(0, scl=machine.Pin(9), sda=machine.Pin(8), freq=400000)
+    sda, scl = (7, 8) if is_p4 else (8, 9)
+    i2c = machine.I2C(0, scl=machine.Pin(scl), sda=machine.Pin(sda), freq=400000)
     if kind in ("lcd_20x4", "lcd_16x2"):
         from src.drivers.lcd_i2c_mpy import LCDI2CMPY
         cols, rows = (int(n) for n in kind[4:].split("x"))
