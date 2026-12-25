@@ -3,9 +3,10 @@
 Every connection on the S2 Mini carrier, for drawing and checking the schematic. Pin
 assignments come from [`pin_map.md`](../../docs/pin_map.md) and parts from
 [`bom.md`](../../docs/bom.md). Symbol and footprint names are KiCad 10's standard
-libraries, except the `carrier:` parts. Those are in `lib/`, fetched from LCSC with
-easyeda2kicad and checked against the datasheet drawings. The project's library tables
-load them automatically.
+libraries, except the `carrier:` parts. Those are in `lib/`. The TF-01A was fetched from
+LCSC with easyeda2kicad and checked against the datasheet drawing. The TS-1102S footprint,
+used in `hardware/carrier-6x6/`, is drawn from XKB's land pattern. The project's library
+tables load them automatically.
 
 Use **net labels** with the names below rather than long wires: `UP`, `SDA` and so on.
 Two pins with the same label are connected.
@@ -75,7 +76,7 @@ there are no resistors.
 
 | Ref | Symbol | Footprint | Connections |
 |---|---|---|---|
-| SW1 | `Switch:SW_Push` | `Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A` | `UP` – `GND` |
+| SW1 | `Switch:SW_Push` | `Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A` in this folder, `carrier:SW_Push_1P1T_XKB_TS-1102S` in `hardware/carrier-6x6/` | `UP` – `GND` |
 | SW2 | same | same | `DOWN` – `GND` |
 | SW3 | same | same | `LEFT` – `GND` |
 | SW4 | same | same | `RIGHT` – `GND` |
@@ -85,7 +86,9 @@ there are no resistors.
 | SW9 | same | same | `KEY3` – `GND` |
 
 SW1–SW5 form a d-pad: ENTER in the centre and the four directions around it, 10 mm
-apart.
+apart. Two boards are kept until a test run picks a switch. This folder's board uses the
+5.1 mm XKB TS-1187A. The board in `hardware/carrier-6x6/` uses the 6×6 mm XKB TS-1102S
+and has the same connections.
 
 ## EN filter
 

@@ -57,7 +57,8 @@ PAIRS = {
 NO_PINS = {"H1", "H2", "H3", "H4"}
 
 # ref pattern -> footprint. J1/J2 use the pin *header* footprint: KiCad's PinSocket_2x08
-# mirrors the columns (see connections.md).
+# mirrors the columns (see connections.md). The switches have one footprint per board:
+# the TS-1187A in hardware/carrier/ and the TS-1102S in hardware/carrier-6x6/.
 HDR = "Connector_PinHeader_2.54mm:PinHeader_"
 SKT = "Connector_PinSocket_2.54mm:PinSocket_"
 FOOTPRINTS = {
@@ -66,7 +67,7 @@ FOOTPRINTS = {
     r"JP3": HDR + "1x03_P2.54mm_Vertical",
     r"R\d+": "Resistor_SMD:R_0805_2012Metric", r"C\d+": "Capacitor_SMD:C_0805_2012Metric",
     r"Q\d": "Package_TO_SOT_SMD:SOT-23",
-    r"SW\d": "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
+    r"SW\d": ("Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "carrier:SW_Push_1P1T_XKB_TS-1102S"),
     r"H\d": "MountingHole:MountingHole_3.2mm_M3",
 }
 
@@ -95,8 +96,9 @@ def check(pins, fps=None):
     errors = []
     for ref, fp in sorted((fps or {}).items()):
         want = next((v for k, v in FOOTPRINTS.items() if re.fullmatch(k, ref)), None)
-        if want and fp != want:
-            errors.append(f"{ref}: footprint {fp or 'none'}, expected {want}")
+        allowed = want if isinstance(want, tuple) else (want,)
+        if want and fp not in allowed:
+            errors.append(f"{ref}: footprint {fp or 'none'}, expected {' or '.join(allowed)}")
     refs = {ref for ref, _ in pins}
     for (ref, pin), want in sorted(PINS.items()):
         got = pins.get((ref, pin), "MISSING")

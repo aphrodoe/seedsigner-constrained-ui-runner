@@ -140,14 +140,15 @@ python3 tools/dual_runner.py
 
 The next step is a circuit board anyone can build. The ESP32-S2 Mini, a display and a
 MicroSD card plug into sockets. Eight buttons are soldered on: a five-button d-pad and
-three keys.
+three keys. Two switch sizes are under test, each on its own version of the board.
 
 - [Pin map](docs/pin_map.md): every GPIO, the header layout and the circuit.
 - [Bill of materials](docs/bom.md): parts, Indian and international sources, about
-  **₹1,080 (~$11.50) per device**.
+  **₹1,080–1,100 (~$11.50–11.70) per device**.
 - [Schematic](hardware/carrier/): a KiCad 10 project, with every connection listed in
   [`connections.md`](hardware/carrier/connections.md) and a script that checks the
-  schematic against it. Layout: next.
+  schematic against it. Layout: next. The 6×6 mm switch version is in
+  [`hardware/carrier-6x6/`](hardware/carrier-6x6/).
 
 Later: an all-in-one board, a 3D-printed case, and audio-only navigation for blind
 users.
