@@ -90,11 +90,11 @@ octal PSRAM on the N16R8.
 
 - **Buttons:** done in the bridge for all three chips. Checked on an S2 Mini
   (KEY1 and ENTER); not yet on the S3 or C3.
-- **SPI display and MicroSD on the ESP32:** pins assigned, no code yet. On the ESP32
-  the app asks the bridge (`sd_ensure`, `sd_live`, `sd_poll`) to mount the card, and
-  the bridge doesn't provide those yet, so the app sees no card. On the S2 this will
-  be `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`. The S2 has no SDMMC
-  host, so SPI mode is the only option.
+- **MicroSD on the S2 Mini:** done (`src/hardware/microsd_mpy.py`), over SPI with
+  `machine.SDCard(slot=2, sck=36, mosi=35, miso=37, cs=34)`. The S2 has no SDMMC host,
+  so SPI is the only option. Checked with a plug-in SD module on these pins, not yet
+  with the carrier's socket. The S3 and C3 have no card pins assigned.
+- **SPI display on the ESP32:** pins assigned, no code yet.
 
 ## Carrier circuit
 
