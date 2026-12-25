@@ -29,6 +29,8 @@ _renderer = None
 _hardware_input = None
 _result_queue = []
 _initialized = False
+_last_tick = 0
+_TICK_MS = 300    # one animation step, as in src/main.py: a scrolling line moves one character
 
 # Sentinel values for BACK and POWER from the contract
 RET_CODE__BACK_BUTTON = 1000
@@ -175,11 +177,31 @@ def init():
     # Monkey-patch lvgl_screen_runner to intercept optical flows
     try:
         import seedsigner.gui.lvgl_screen_runner as runner
-        runner.run_camera_scan = _intercept_run_camera_scan
-        runner.run_camera_entropy = _intercept_run_camera_entropy
-        runner.run_qr_display_screen = _intercept_run_qr_display_screen
-        
-        # Prevent upstream Renderer from trying to claim SPI0 for ST7789
+        import seedsigner.models.encode_qr
+    except ImportError:
+        return
+    runner.run_camera_scan = _intercept_run_camera_scan
+    runner.run_camera_entropy = _intercept_run_camera_entropy
+    runner.run_qr_display_screen = _intercept_run_qr_display_screen
+
+    # The real UR encoders need the native cUR module; these only carry the data to
+    # _intercept_run_qr_display_screen, which saves it to the card.
+    class DummyPsbtEncoder:
+        def __init__(self, psbt, **kwargs):
+            self.psbt = psbt
+    seedsigner.models.encode_qr.UrPsbtQrEncoder = DummyPsbtEncoder
+
+    class DummyXpubEncoder:
+        def __init__(self, seed, derivation, network, sig_type, **kwargs):
+            self.seed = seed
+            self.derivation = derivation
+            self.network = network
+            self.sig_type = sig_type
+    seedsigner.models.encode_qr.UrXpubQrEncoder = DummyXpubEncoder
+
+    # Prevent upstream Renderer from trying to claim SPI0 for ST7789. The ESP32 build
+    # of the app doesn't include these drivers.
+    try:
         from seedsigner.hardware.displays.display_driver import DisplayDriverFactory
         class DummyDisplay:
             width = 240
@@ -188,25 +210,10 @@ def init():
             def clear(self, *args, **kwargs): pass
             def show(self, *args, **kwargs): pass
         DisplayDriverFactory.instantiate_display_driver = lambda *args, **kwargs: DummyDisplay()
-        
-        # Patch UR encoders to avoid cUR dependency crash on Pi
-        import seedsigner.models.encode_qr
-        class DummyPsbtEncoder:
-            def __init__(self, psbt, **kwargs):
-                self.psbt = psbt
-        seedsigner.models.encode_qr.UrPsbtQrEncoder = DummyPsbtEncoder
-        
-        class DummyXpubEncoder:
-            def __init__(self, seed, derivation, network, sig_type, **kwargs):
-                self.seed = seed
-                self.derivation = derivation
-                self.network = network
-                self.sig_type = sig_type
-        seedsigner.models.encode_qr.UrXpubQrEncoder = DummyXpubEncoder
-        
-        print("constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.")
     except ImportError:
         pass
+
+    print("constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.")
 
 # --- LVGL Stubs for unmodified upstream SeedSigner ---
 def native_display_init(width=0, height=0):
@@ -225,15 +232,12 @@ def set_screensaver_timeout(ms):
 # --- Optical Flow Interception ---
 def _show_message(title, text, status_type):
     """Draw a one-button message and wait until it's dismissed."""
-    global _current_state
-    state = ScreenState(ScreenType.LARGE_ICON_STATUS, {
-        "title": title,
+    _make_screen_builder(ScreenType.LARGE_ICON_STATUS)({
+        "top_nav": {"title": title},
         "text": text,
         "status_type": status_type,
         "button_data": [{"text": "OK"}]
     })
-    _current_state = state
-    _renderer.render(state)
 
     # Flush pending inputs to avoid auto-dismissal
     clear_result_queue()
@@ -255,7 +259,6 @@ def _intercept_run_camera_entropy(*, seed_hash=None):
     return None # Upstream treats None as Cancelled and returns gracefully
 
 def _intercept_run_camera_scan(decoder, *, instructions_text=None):
-    global _current_state
     from seedsigner.hardware.scan_consumer import ScanResult
     
     files = MicroSDManager.list_files()
@@ -266,13 +269,11 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     # Build list for user
     button_data = [{"text": f} for f in files]
     cfg = {
-        "title": "Load from SD Card",
+        "top_nav": {"title": "Load from SD Card"},
         "button_data": button_data
     }
     
-    state = ScreenState(ScreenType.BUTTON_LIST, cfg)
-    _current_state = state
-    _renderer.render(state)
+    _make_screen_builder(ScreenType.BUTTON_LIST)(cfg)
     
     time.sleep(0.5) # Network debounce
     
@@ -349,7 +350,7 @@ def clear_result_queue():
     _result_queue.clear()
 
 def poll_for_result():
-    global _current_state, _renderer, _hardware_input, _result_queue
+    global _current_state, _renderer, _hardware_input, _result_queue, _last_tick
     
     if _result_queue:
         return _result_queue.pop(0)
@@ -430,9 +431,14 @@ def poll_for_result():
         if diff > 2.5:
             result_tuple = ("button_selected", 0, "OK")
 
-    # Animation ticking
-    if _current_state.tick():
-        needs_render = True
+    # Animations step on a clock, not on every poll, which would scroll text faster
+    # than it can be read. It also spares a slow display a redraw per poll.
+    now = time.ticks_ms() if IS_MICROPYTHON else int(time.time() * 1000)
+    elapsed = time.ticks_diff(now, _last_tick) if IS_MICROPYTHON else now - _last_tick
+    if not 0 <= elapsed < _TICK_MS:
+        _last_tick = now
+        if _current_state.tick():
+            needs_render = True
         
     if needs_render:
         _draw(_current_state)

@@ -294,6 +294,68 @@ def test_display_writes_xpub(sd_bridge):
     assert sd_bridge._sd["writes"] == [("xpub.txt", b"xpub/m/84h/0h/0h/main")]
 
 
+def test_sd_screens_draw_on_a_line_driver(sd_bridge, monkeypatch):
+    """The ESP32's displays have no .render(). The chosen file must stay on screen."""
+    oled = FakeLineDriver()
+    oled.rows = 3
+    monkeypatch.setattr(sd_bridge, "_renderer", oled)
+    names = ["f%d.psbt" % i for i in range(5)]
+    sd_bridge._sd["files"] = names
+    sd_bridge._sd["contents"] = {n: b"x" for n in names}
+    sd_bridge._intercept_run_camera_scan(FakeDecoder())
+    state = sd_bridge._current_state
+    for _ in range(4):
+        state.move_down()
+    sd_bridge._draw(state)
+    assert "f4.psbt" in "".join(oled.frames[-1])
+    assert oled.frames[0][0].startswith("Load from")   # titled, not the default "Menu"
+    sd_bridge._intercept_run_qr_display_screen(
+        types.SimpleNamespace(psbt=types.SimpleNamespace(serialize=lambda: b"signed")))
+    assert sd_bridge._current_state.screen_type == ScreenType.LARGE_ICON_STATUS
+    assert "Success" in oled.frames[-1][0]
+
+
+def test_animation_runs_on_a_clock_not_per_poll(bridge, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(bridge.time, "time", lambda: now[0])
+    monkeypatch.setattr(bridge, "_last_tick", 0)
+    bridge.button_list_screen({"button_data": [{"text": "A"}]})
+    for _ in range(100):                      # one second, polled every 10 ms
+        bridge.poll_for_result()
+        now[0] += 0.01
+    assert bridge._current_state.marquee_tick == 4   # at 0, 300, 600 and 900 ms
+
+
+@pytest.mark.parametrize("has_display_drivers", [True, False], ids=["pi", "esp32"])
+def test_init_reroutes_scan_and_signing_to_the_card(monkeypatch, has_display_drivers):
+    """The ESP32 build has no display_driver module; that must not skip the rest."""
+    runner, encode_qr = types.ModuleType("runner"), types.ModuleType("encode_qr")
+    factory = types.SimpleNamespace()
+    mods = {n: types.ModuleType(n) for n in (
+        "seedsigner", "seedsigner.gui", "seedsigner.models", "seedsigner.hardware",
+        "seedsigner.hardware.displays")}
+    mods["seedsigner.gui"].lvgl_screen_runner = runner
+    mods["seedsigner"].gui, mods["seedsigner"].models = mods["seedsigner.gui"], mods["seedsigner.models"]
+    mods["seedsigner.models"].encode_qr = encode_qr
+    mods["seedsigner.gui.lvgl_screen_runner"] = runner
+    mods["seedsigner.models.encode_qr"] = encode_qr
+    mods["seedsigner.hardware.displays.display_driver"] = (
+        types.SimpleNamespace(DisplayDriverFactory=factory) if has_display_drivers else None)
+    for name, mod in mods.items():
+        monkeypatch.setitem(sys.modules, name, mod)
+    monkeypatch.setattr(cts, "_initialized", False)
+    monkeypatch.setattr(cts, "_renderer", None)
+    monkeypatch.setattr(cts, "_hardware_input", None)
+    monkeypatch.setattr(cts, "HardwareInput", lambda: None)
+    monkeypatch.setattr(cts, "DisplayManager", lambda path: types.SimpleNamespace(
+        create_renderer=FakeRenderer, config={}))
+    cts.init()
+    assert runner.run_camera_scan is cts._intercept_run_camera_scan
+    assert runner.run_qr_display_screen is cts._intercept_run_qr_display_screen
+    assert encode_qr.UrPsbtQrEncoder("tx", qr_density=1).psbt == "tx"
+    assert hasattr(factory, "instantiate_display_driver") == has_display_drivers
+
+
 def _card_gone(cls, *args, **kwargs):
     raise OSError("No MicroSD card")
 
