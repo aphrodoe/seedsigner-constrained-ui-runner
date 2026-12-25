@@ -28,14 +28,23 @@ gets the socket, and its voltage by the jumper cap.
 
 ## The board
 
-2-layer FR-4, 1.6 mm, HASL. Gerbers to follow with the layout. Any PCB maker works.
-For reference, in November 2026:
+2-layer FR-4, 1.6 mm, HASL. Gerbers are in [`hardware/carrier/fab/`](../hardware/carrier/fab/).
+Any PCB maker works. For reference, bare boards in November 2026:
 
 | Maker | 5 boards, delivered to India | Lead time |
 |---|---|---|
 | JLCPCB (UPS) | $13.54 + import duty | ~1 week |
 | IndiPCB | ₹1,272 incl. GST | 5 working days |
 | LionCircuits | ₹1,204 + GST | 5–6 working days |
+
+**With the SMD parts already soldered:** JLCPCB quoted **$27.49 for 5 boards** (≈ $5.50 each)
+in December 2026, before shipping and import duty. That covers the boards (lead-free HASL),
+all 19 SMD parts and the assembly. The headers and KEY1–3 are through-hole and still need
+soldering by hand.
+
+Upload `carrier_gerbers.zip`, `carrier_bom.csv` and `carrier_cpl.csv`, and check the part
+rotations in the preview. In the CPL, Q1 and Q2 are set to 0° by hand, because KiCad exports
+180° and JLCPCB's preview then shows them backwards. Redo that after any re-export.
 
 Boards imported into India by courier pay about **31% duty and IGST** on the order value
 including shipping. The courier asks for KYC (PAN or Aadhaar) before clearance.
