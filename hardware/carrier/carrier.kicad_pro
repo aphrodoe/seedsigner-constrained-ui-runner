@@ -548,7 +548,7 @@
       },
       {
         "netclass": "Power",
-        "pattern": "VDISP"
+        "pattern": "/VDISP"
       }
     ]
   },
