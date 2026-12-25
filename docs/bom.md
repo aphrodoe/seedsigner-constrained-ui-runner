@@ -12,8 +12,7 @@ November 2026 and will drift.
 | Female header, 2.54 mm, 1×4 (I2C display, in whichever of the two footprints matches the module's pin order) | 1 | Cut from a 1×40 female strip (Robocraze ₹12) | C2718488 | 2 |
 | Male header, 2.54 mm, 1×3, plus a jumper cap (display voltage) | 1 | Cut from a 1×40 male strip; any 2.54 mm jumper cap | any | 2 |
 | Female header, 2.54 mm, 1×8 (SPI display) | 1 | from the same strip | C27438 | 2 |
-| 5-way navigation switch, HRO K1-1506SN-01 (SMD, 10×10 mm) | 1 | Robu ₹73 | C145910 | 73 |
-| Tactile switch 6×6 mm through-hole, C&K PTS645 (KEY1–3) | 3 | Robu ₹6–11 | Omron B3F-1000, C93157 | 18–33 |
+| Tactile switch 5.1 mm SMD, XKB TS-1187A-B-A-B (d-pad and KEY1–3) | 8 | Fitted by JLCPCB (see below) | C318884 | 15 |
 | MicroSD socket, push-push, HRO TF-01A | 1 | Generic 9-pin push type (Quartz ₹9); check it against the TF-01A drawing | C91145 | 9 |
 | BSS138 MOSFET, SOT-23 (I2C level shifter) | 2 | Robu or Evelta | any BSS138 | 10–20 |
 | Resistor 10 kΩ 0805: MicroSD pull-ups (CS, MOSI, MISO, DAT1, DAT2), display CS pull-up, EN pull-up | 7 | Robu or Evelta | C17414 | 7 |
@@ -21,7 +20,7 @@ November 2026 and will drift.
 | Capacitor 100 nF 0805 (MicroSD and display decoupling) | 2 | Robu or Evelta | C49678 | 4 |
 | Capacitor 10 µF 0805 (MicroSD decoupling) | 1 | Robu or Evelta | C15850 | 2 |
 | Capacitor 1 µF 0805 (EN filter) | 1 | Robu or Evelta | any 1 µF X7R/X5R 0805 | 1 |
-| **Total** | | | **≈ $2** | **≈ ₹145–170** |
+| **Total** | | | **≈ $1.50** | **≈ ₹65–75** |
 
 There are no solder jumpers to set. The display's pin order is chosen by which footprint
 gets the socket, and its voltage by the jumper cap.
@@ -38,9 +37,12 @@ Any PCB maker works. For reference, bare boards in November 2026:
 | LionCircuits | ₹1,204 + GST | 5–6 working days |
 
 **With the SMD parts already soldered:** JLCPCB quoted **$27.49 for 5 boards** (≈ $5.50 each)
-in December 2026, before shipping and import duty. That covers the boards (lead-free HASL),
-all 19 SMD parts and the assembly. The headers and KEY1–3 are through-hole and still need
-soldering by hand.
+in December 2026, before shipping and import duty. That quote covered the boards
+(lead-free HASL), 19 SMD parts, and the assembly. One of those parts was a 5-way switch.
+Eight SMD tactile switches have since replaced it (the d-pad and KEY1–3), so the board now
+has 26 SMD parts and a new quote will differ slightly. The switch is a JLCPCB Basic part,
+so the 5-way switch's extended-part fee drops out. Only the headers still need soldering
+by hand.
 
 Upload `carrier_gerbers.zip`, `carrier_bom.csv` and `carrier_cpl.csv`, and check the part
 rotations in the preview. In the CPL, Q1 and Q2 are set to 0° by hand, because KiCad exports
@@ -85,10 +87,10 @@ Also supported:
 
 | | ≈ ₹ |
 |---|---|
-| Carrier parts | 160 |
+| Carrier parts | 70 |
 | Board (1 of 5, JLCPCB, with duty) | 340 |
 | S2 Mini | 524 |
 | 0.96″ OLED | 144 |
-| **Total** | **≈ 1,170 (≈ $12)** |
+| **Total** | **≈ 1,080 (≈ $11.50)** |
 
 For comparison, a standard SeedSigner (Pi Zero, camera, LCD HAT) costs about $50.

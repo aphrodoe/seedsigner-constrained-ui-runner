@@ -31,8 +31,6 @@ for ref, nets in (("J1", J1), ("J2", J2), ("J3", J3), ("J4", J4), ("J7", J7)):
     for i, net in enumerate(nets, 1):
         PINS[(ref, str(i))] = net
 PINS.update({
-    ("SW1", "1"): "UP", ("SW1", "2"): "LEFT", ("SW1", "3"): "DOWN",
-    ("SW1", "4"): "GND", ("SW1", "5"): "RIGHT", ("SW1", "6"): "ENTER",
     ("J5", "1"): "SD_DAT2", ("J5", "2"): "SD_CS", ("J5", "3"): "SPI_MOSI", ("J5", "4"): "+3V3",
     ("J5", "5"): "SPI_SCK", ("J5", "6"): "GND", ("J5", "7"): "SPI_MISO", ("J5", "8"): "SD_DAT1",
     ("J5", "9"): NC, ("J5", "10"): "GND", ("J5", "11"): "GND", ("J5", "12"): "GND", ("J5", "13"): "GND",
@@ -45,6 +43,8 @@ PINS.update({
 
 # Two-pin parts, either way round: ref -> {net, net}.
 PAIRS = {
+    "SW1": {"UP", "GND"}, "SW2": {"DOWN", "GND"}, "SW3": {"LEFT", "GND"},
+    "SW4": {"RIGHT", "GND"}, "SW5": {"ENTER", "GND"},
     "SW7": {"KEY1", "GND"}, "SW8": {"KEY2", "GND"}, "SW9": {"KEY3", "GND"},
     "R1": {"EN", "+3V3"}, "C1": {"EN", "GND"},
     "R2": {"SDA", "+3V3"}, "R3": {"SCL", "+3V3"},
@@ -65,8 +65,9 @@ FOOTPRINTS = {
     r"J4": SKT + "1x08_P2.54mm_Vertical", r"J5": "carrier:TF-SMD_TF-01A",
     r"JP3": HDR + "1x03_P2.54mm_Vertical",
     r"R\d+": "Resistor_SMD:R_0805_2012Metric", r"C\d+": "Capacitor_SMD:C_0805_2012Metric",
-    r"Q\d": "Package_TO_SOT_SMD:SOT-23", r"SW1": "carrier:KEY-SMD_K1-1506SN-01",
-    r"SW\d": "Button_Switch_THT:SW_PUSH_6mm", r"H\d": "MountingHole:MountingHole_3.2mm_M3",
+    r"Q\d": "Package_TO_SOT_SMD:SOT-23",
+    r"SW\d": "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
+    r"H\d": "MountingHole:MountingHole_3.2mm_M3",
 }
 
 

@@ -18,7 +18,7 @@ on the headers.
 | DOWN | 5 | | I2C SCL | 9 |
 | LEFT | 6 | | SPI SCK | 36 |
 | RIGHT | 7 | | SPI MOSI | 35 |
-| ENTER (joystick press) | 10 | | SPI MISO | 37 |
+| ENTER (d-pad centre) | 10 | | SPI MISO | 37 |
 | KEY1 (back) | 1 | | MicroSD CS | 34 |
 | KEY2 (back) | 2 | | Display CS | 38 |
 | KEY3 (not used yet) | 3 | | Display DC | 39 |
@@ -43,12 +43,12 @@ The same pins by header position, USB-C at the bottom, viewed from the top:
 So the left header carries the buttons and I2C, and the right header carries the SPI
 bus. Each group's traces leave the module on its own side.
 
-**Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a 5-way navigation switch (HRO
-K1-1506SN-01, SMD 10×10 mm), like the joystick on SeedSigner's LCD HAT. JLCPCB fits it
-on assembled boards, and its 2 × 1.4 mm pads hand-solder easily on a bare board.
-KEY1–3 are 6×6 mm through-hole tactiles. Each switch
-connects its GPIO to GND, and the firmware turns on the pull-ups, so there are no
-resistors.
+**Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a d-pad of five 5.1 mm SMD tactiles (XKB
+TS-1187A, a JLCPCB Basic part): ENTER in the centre and the four directions around it,
+10 mm apart. SeedSigner's LCD HAT uses a 5-way joystick instead. Under an enclosure's
+button topper, the joystick often registers a direction along with a centre press, and
+separate buttons avoid that. KEY1–3 are the same tactiles. Each switch connects its GPIO
+to GND, and the firmware turns on the pull-ups, so there are no resistors.
 
 Why these pins:
 - **UP/DOWN/LEFT/RIGHT on 4–7, as on the S3 and C3**, so a breadboard wired for one
@@ -138,5 +138,5 @@ regulator.
 
 ## To check before ordering
 
-- The K1-1506SN-01 and TF-01A footprints, on a 1:1 print against the real parts.
+- The TF-01A footprint, on a 1:1 print against the real part.
 - Which way round the S2 Mini sits on J1/J2, on the same print.

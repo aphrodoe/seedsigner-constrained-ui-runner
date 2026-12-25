@@ -139,12 +139,12 @@ python3 tools/dual_runner.py
 ## The carrier board (in progress)
 
 The next step is a circuit board anyone can build. The ESP32-S2 Mini, a display and a
-MicroSD card plug into sockets. A 5-way joystick and three keys are soldered on, or
-eight ordinary buttons if you'd rather avoid SMD.
+MicroSD card plug into sockets. Eight buttons are soldered on: a five-button d-pad and
+three keys.
 
 - [Pin map](docs/pin_map.md): every GPIO, the header layout and the circuit.
 - [Bill of materials](docs/bom.md): parts, Indian and international sources, about
-  **₹1,170 (~$12) per device**.
+  **₹1,080 (~$11.50) per device**.
 - [Schematic](hardware/carrier/): a KiCad 10 project, with every connection listed in
   [`connections.md`](hardware/carrier/connections.md) and a script that checks the
   schematic against it. Layout: next.

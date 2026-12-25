@@ -75,18 +75,17 @@ there are no resistors.
 
 | Ref | Symbol | Footprint | Connections |
 |---|---|---|---|
-| SW1 | `carrier:K1-1506SN-01` | `carrier:KEY-SMD_K1-1506SN-01` | 1 (A) → `UP`, 2 (B) → `LEFT`, 3 (C) → `DOWN`, 5 (D) → `RIGHT`, 6 (centre) → `ENTER`, 4 (common) → `GND` |
-| SW7 | `Switch:SW_Push` | `Button_Switch_THT:SW_PUSH_6mm` | `KEY1` – `GND` |
+| SW1 | `Switch:SW_Push` | `Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A` | `UP` – `GND` |
+| SW2 | same | same | `DOWN` – `GND` |
+| SW3 | same | same | `LEFT` – `GND` |
+| SW4 | same | same | `RIGHT` – `GND` |
+| SW5 | same | same | `ENTER` – `GND` |
+| SW7 | same | same | `KEY1` – `GND` |
 | SW8 | same | same | `KEY2` – `GND` |
 | SW9 | same | same | `KEY3` – `GND` |
 
-There's no SW2–SW6. Earlier drafts had five 6 mm tactiles in parallel with SW1, so
-a builder could avoid the SMD switch. JLCPCB now fits SW1. It also hand-solders easily
-(2 × 1.4 mm pads), and the board has no room for a 26 mm D-pad of tactiles.
-
-The K1-1506SN-01 pinout is on its datasheet drawing (LCSC C145910). The pad layout is
-the `carrier:KEY-SMD_K1-1506SN-01` footprint; check it on a 1:1 print with the real
-switch before ordering.
+SW1–SW5 form a d-pad: ENTER in the centre and the four directions around it, 10 mm
+apart.
 
 ## EN filter
 
