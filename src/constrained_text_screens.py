@@ -144,11 +144,8 @@ def _mpy_display():
         import ssd1306
         from src.drivers.framebuf_mpy import MicroPythonFramebufRenderer
         width, height = (int(n) for n in kind[5:].split("x"))
-        display = MicroPythonFramebufRenderer(ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C),
-                                              width=width, height=height)
-        if height == 32:
-            display.rows = 3  # the bezel hides the 4th row; display_manager does the same on the Pi
-        return display
+        return MicroPythonFramebufRenderer(ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C),
+                                           width=width, height=height)
     raise ValueError("Unknown display type: " + kind)
 
 

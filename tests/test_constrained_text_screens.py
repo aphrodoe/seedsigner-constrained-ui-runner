@@ -405,6 +405,7 @@ class FakeSSD1306:
 def mpy(monkeypatch, tmp_path):
     machine = types.SimpleNamespace(I2C=FakeI2C, Pin=lambda n, *a, **k: n)
     monkeypatch.setitem(sys.modules, "machine", machine)
+    monkeypatch.setitem(sys.modules, "framebuf", types.SimpleNamespace())
     monkeypatch.setitem(sys.modules, "ssd1306", types.SimpleNamespace(SSD1306_I2C=FakeSSD1306))
     monkeypatch.setattr(cts, "machine", machine, raising=False)
     monkeypatch.chdir(tmp_path)
@@ -428,14 +429,14 @@ def test_mpy_lcd_from_config(mpy, kind, rows, cols):
 
 def test_mpy_oled_128x64(mpy):
     display = mpy({"type": "oled_128x64"})
-    assert (display.rows, display.cols, display.display.addr) == (8, 16, 0x3C)
+    assert (display.rows, display.cols, display.display.addr) == (6, 21, 0x3C)
 
 
 def test_mpy_oled_128x32_keeps_three_rows_like_the_pi(mpy):
     """The bezel on generic 128x32 modules hides the 4th text row; display_manager
     limits it to 3 on the Pi, and the device must lay out the same screens."""
     display = mpy({"type": "oled_128x32", "i2c_address": "0x3C"})
-    assert (display.rows, display.cols, display.display.height) == (3, 16, 32)
+    assert (display.rows, display.cols, display.display.height) == (3, 21, 32)
 
 
 def test_mpy_unknown_display_type_fails_loudly(mpy):

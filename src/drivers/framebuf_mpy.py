@@ -1,52 +1,65 @@
+import framebuf
+
+from src.drivers import oled_font_mpy as font
+
+
 class MicroPythonFramebufRenderer:
     """
-    A lightweight text renderer for pixel displays (OLED, E-Paper)
-    using MicroPython's built-in framebuf module instead of Pillow.
+    Draws text lines on a pixel display (OLED) through MicroPython's framebuf, with the
+    same font, icons and spacing as the Pi's OLED (src/utils/graphics.py).
     """
-    def __init__(self, display, width=128, height=64, char_width=8, char_height=8):
-        self.display = display  # Must implement .text(), .fill(), and .show()
+    # The Pi's OLED renderer replaces the same characters.
+    FALLBACK = {"⎇": "*", "₿": "B", "ℹ": "i", "…": "..."}
+
+    def __init__(self, display, width=128, height=64):
+        self.display = display  # a framebuf.FrameBuffer with .show()
         self.width = width
         self.height = height
-        self.char_width = char_width
-        self.char_height = char_height
-        
-        self.cols = self.width // self.char_width
-        self.rows = self.height // self.char_height
-        
-        self.ascii_fallback = {
-            "✓": "Y", "⚠": "!", "‼": "!!", "✕": "x", "✗": "x",
-            "●": "*", "·": ".", "•": ".", "✎": "E", "✍": "E", "🖉": "E",
-            "▦": "#", "⚿": "K", "⚒": "T", "⚙": "S", "⌨": "K",
-            "⎇": "*", "₿": "B", "ℹ": "i", "@": "@", "…": "...",
-            "←": "<", "→": ">", "↑": "^", "↓": "v", "■": "X", "□": "O"
-        }
+        self.cols = width // font.ADVANCE
+        self.rows = height // font.LINE_HEIGHT
 
-    def _sanitize(self, text):
-        res = ""
-        for c in text:
-            if c in self.ascii_fallback:
-                res += self.ascii_fallback[c]
-            elif ord(c) < 128:
-                res += c
+    def _draw_chars(self, text, x, y):
+        for char in text:
+            if char in font.ICONS:
+                icon = framebuf.FrameBuffer(bytearray(font.ICONS[char]), 8, 8, framebuf.MONO_HLSB)
+                self.display.blit(icon, x, y)
+                x += 8
+                continue
+            code = ord(char)
+            if 32 <= code < 127:
+                start = (code - 32) * font.HEIGHT
+                bits = font.ASCII[start:start + font.HEIGHT]
             else:
-                res += "?"
-        return res
+                bits = font.EXTRA.get(char) or font.ASCII[31 * font.HEIGHT:32 * font.HEIGHT]  # "?"
+            glyph = framebuf.FrameBuffer(bytearray(bits), 8, font.HEIGHT, framebuf.MONO_HLSB)
+            self.display.blit(glyph, x, y, 0)
+            x += font.ADVANCE
 
     def write_lines(self, lines):
         """Write multiple lines of text to the frame buffer and flush to screen."""
-        self.display.fill(0) # Clear to black
-        
-        for i, line in enumerate(lines):
-            if i >= self.rows:
-                break
-                
-            clean_line = self._sanitize(line)
-            # MicroPython built-in font is 8x8.
-            # text(string, x, y, color)
-            self.display.text(clean_line, 0, i * self.char_height, 1)
-            
+        self.display.fill(0)
+        for i, line in enumerate(lines[:self.rows]):
+            for char, plain in self.FALLBACK.items():
+                line = line.replace(char, plain)
+            y = i * font.LINE_HEIGHT
+            left, page = _split_page(line) if i == 0 else (line, "")
+            self._draw_chars(left, 0, y)
+            if page:
+                self._draw_chars(page, self.width - len(page) * font.ADVANCE, y)
         self.display.show()
-        
+
     def clear(self):
         self.display.fill(0)
         self.display.show()
+
+
+def _split_page(line):
+    """("Settings", "3/4") from "Settings      3/4", so the page number can go flush
+    right; (line, "") without one."""
+    text = line.rstrip()
+    gap = text.rfind("  ")
+    page = text[gap + 2:]
+    parts = page.split("/")
+    if gap > 0 and line[0] != " " and len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+        return text[:gap].rstrip(), page
+    return line, ""
