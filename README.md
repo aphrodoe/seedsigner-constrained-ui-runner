@@ -73,10 +73,10 @@ signing a transaction, and multisig.
 
 | | Pi Zero (CPython) | ESP32 (MicroPython 1.27) |
 |---|---|---|
-| Status | Full SeedSigner flow, tested end to end on a Pi Zero v1.3 | App loads, derives seeds and signs on S3, S2 and C3. MicroSD support in progress. |
+| Status | Full SeedSigner flow, tested end to end on a Pi Zero v1.3 | Full SeedSigner flow on the S2 Mini, with PSBTs on MicroSD. The app loads and signs on the S3 and C3, without MicroSD yet. |
 | Displays | 16×2 and 20×4 LCD, 128×32 and 128×64 OLED, 1.54″ e-paper | 16×2 and 20×4 LCD, 128×32 and 128×64 OLED |
 | Input | 6 buttons (Waveshare HAT pinout) | 6–8 buttons, pins per chip ([pin map](docs/pin_map.md)) |
-| Setup | [Flashable image](pi-image/README.md) or the [build guide](docs/constrained_build_guide.md) | [`firmware/build.sh`](firmware/build.sh) |
+| Setup | [Flashable image](pi-image/README.md) or the [build guide](docs/constrained_build_guide.md) | [Build guide, section 2](docs/constrained_build_guide.md#2-esp32) |
 
 ### How small a chip can run SeedSigner?
 
@@ -127,7 +127,8 @@ python3 run_seedsigner.py     # the real app, on the display set in config.json
 
 **ESP32:** `firmware/build.sh SEEDSIGNER_S2_MINI` builds MicroPython with native
 secp256k1 and SHA-512 and the app frozen in. Boards: `SEEDSIGNER_S3_DEVKIT`,
-`SEEDSIGNER_S2_MINI`, `SEEDSIGNER_C3_SUPERMINI`.
+`SEEDSIGNER_S2_MINI`, `SEEDSIGNER_C3_SUPERMINI`. The [build guide](docs/constrained_build_guide.md#2-esp32)
+has every step, from wiring to signing a test transaction.
 
 **No hardware:** the dual runner shows the LVGL screenshots next to live 16×2, 20×4,
 16×8 and 25×16 text simulators (W/A/S/D to move, Space to select):
