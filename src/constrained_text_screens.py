@@ -17,6 +17,12 @@ try:
 except ImportError:
     IS_MICROPYTHON = False
 
+if IS_MICROPYTHON:
+    # sd_* are part of the API: the app calls them on this module.
+    from src.hardware.microsd_mpy import MicroSDManager, sd_ensure, sd_live, sd_poll
+else:
+    from src.hardware.microsd import MicroSDManager
+
 # Global state
 _current_state = None
 _renderer = None
@@ -217,71 +223,44 @@ def set_screensaver_timeout(ms):
     pass
 
 # --- Optical Flow Interception ---
-def _intercept_run_camera_entropy(*, seed_hash=None):
+def _show_message(title, text, status_type):
+    """Draw a one-button message and wait until it's dismissed."""
     global _current_state
-    from src.screen_state import ScreenState, ScreenType
-    # Fallback to Dice for constrained displays
-    cfg = {
-        "title": "Camera Offline",
-        "text": "Image Entropy is not supported on this hardware. Please use Dice Rolls.",
-        "status_type": "warning",
+    state = ScreenState(ScreenType.LARGE_ICON_STATUS, {
+        "title": title,
+        "text": text,
+        "status_type": status_type,
         "button_data": [{"text": "OK"}]
-    }
-    state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
+    })
     _current_state = state
     _renderer.render(state)
-    
+
     # Flush pending inputs to avoid auto-dismissal
     clear_result_queue()
     if hasattr(HardwareInput, '_keyboard_hook'):
         while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-        
+
     time.sleep(0.5) # Network debounce for SSH keyboard emulator
-    
-    # Wait for user input to clear the warning
     while True:
         event = poll_for_result()
-        if event is not None:
-            if event[0] == "button_selected":
-                break
+        if event is not None and event[0] == "button_selected":
+            break
         time.sleep(0.05)
-        
+
+def _intercept_run_camera_entropy(*, seed_hash=None):
+    # Fallback to Dice for constrained displays
+    _show_message("Camera Offline",
+                  "Image Entropy is not supported on this hardware. Please use Dice Rolls.",
+                  "warning")
     return None # Upstream treats None as Cancelled and returns gracefully
 
 def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     global _current_state
-    try:
-        from src.hardware.microsd import MicroSDManager
-    except ImportError:
-        class MicroSDManager:
-            @classmethod
-            def list_files(cls): return []
-    
     from seedsigner.hardware.scan_consumer import ScanResult
     
     files = MicroSDManager.list_files()
     if not files:
-        cfg = {
-            "title": "No SD Card",
-            "text": "Please insert an SD card with .psbt or .json files.",
-            "status_type": "error",
-            "button_data": [{"text": "OK"}]
-        }
-        state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
-        _current_state = state
-        _renderer.render(state)
-        
-        # Flush pending inputs
-        clear_result_queue()
-        if hasattr(HardwareInput, '_keyboard_hook'):
-            while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-            
-        time.sleep(0.5) # Network debounce
-        while True:
-            event = poll_for_result()
-            if event is not None and event[0] == "button_selected":
-                break
-            time.sleep(0.05)
+        _show_message("No SD Card", "Please insert an SD card with .psbt or .json files.", "error")
         return ScanResult(decoder, False, True, "cancelled", 0, 0)
         
     # Build list for user
@@ -309,7 +288,11 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
         time.sleep(0.05)
         
     filename = files[selected_index]
-    file_bytes = MicroSDManager.read_file(filename)
+    try:
+        file_bytes = MicroSDManager.read_file(filename)
+    except OSError:
+        _show_message("SD Card Error", "Couldn't read the file. Is the card still in?", "error")
+        return ScanResult(decoder, False, True, "cancelled", 0, 0)
     # If the file is a raw binary PSBT, convert it to base64 so the QR decoder can parse it
     if file_bytes.startswith(b"psbt\xff"):
         import binascii
@@ -323,50 +306,26 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     return ScanResult(decoder, True, False, "complete", 1, 0)
 
 def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
-    global _current_state
-    try:
-        from src.hardware.microsd import MicroSDManager
-    except ImportError:
-        class MicroSDManager:
-            @classmethod
-            def write_file(cls, name, data): pass
-            
     status_text = "Data written to SD Card."
     
-    if hasattr(encoder, "psbt"):
-        psbt_bytes = encoder.psbt.serialize()
-        MicroSDManager.write_file("signed_tx.psbt", psbt_bytes)
-        status_text = "Signed PSBT saved to SD Card!"
-    elif hasattr(encoder, "xpub_data") or hasattr(encoder, "derivation"):
-        from seedsigner.models.encode_qr import build_xpub_data
-        xd = build_xpub_data(getattr(encoder, "seed", None), 
-                             getattr(encoder, "derivation", ""), 
-                             getattr(encoder, "network", "main"), 
-                             getattr(encoder, "sig_type", ""))
-        MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
-        status_text = "XPUB saved to SD Card!"
-        
-    cfg = {
-        "title": "Success",
-        "text": status_text,
-        "status_type": "success",
-        "button_data": [{"text": "OK"}]
-    }
-    state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
-    _current_state = state
-    _renderer.render(state)
-    
-    # Flush pending inputs
-    clear_result_queue()
-    if hasattr(HardwareInput, '_keyboard_hook'):
-        while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-        
-    time.sleep(0.5) # Network debounce
-    while True:
-        event = poll_for_result()
-        if event is not None and event[0] == "button_selected":
-            break
-        time.sleep(0.05)
+    try:
+        if hasattr(encoder, "psbt"):
+            psbt_bytes = encoder.psbt.serialize()
+            MicroSDManager.write_file("signed_tx.psbt", psbt_bytes)
+            status_text = "Signed PSBT saved to SD Card!"
+        elif hasattr(encoder, "xpub_data") or hasattr(encoder, "derivation"):
+            from seedsigner.models.encode_qr import build_xpub_data
+            xd = build_xpub_data(getattr(encoder, "seed", None), 
+                                 getattr(encoder, "derivation", ""), 
+                                 getattr(encoder, "network", "main"), 
+                                 getattr(encoder, "sig_type", ""))
+            MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
+            status_text = "XPUB saved to SD Card!"
+    except OSError:
+        _show_message("SD Card Error", "Not saved. Check the SD card and try again.", "error")
+        return
+
+    _show_message("Success", status_text, "success")
 
 def get_inactive_time_ms():
     global _hardware_input

@@ -294,6 +294,29 @@ def test_display_writes_xpub(sd_bridge):
     assert sd_bridge._sd["writes"] == [("xpub.txt", b"xpub/m/84h/0h/0h/main")]
 
 
+def _card_gone(cls, *args, **kwargs):
+    raise OSError("No MicroSD card")
+
+
+def test_scan_read_failure_shows_error_and_cancels(sd_bridge, monkeypatch):
+    sd_bridge._sd["files"] = ["tx.psbt"]
+    monkeypatch.setattr(MicroSDManager, "read_file", classmethod(_card_gone))
+    decoder = FakeDecoder()
+    result = sd_bridge._intercept_run_camera_scan(decoder)
+    assert decoder.data == []
+    assert sd_bridge._current_state.screen_type == ScreenType.LARGE_ICON_STATUS
+    assert result.args[1:4] == (False, True, "cancelled")
+
+
+def test_failed_write_is_not_reported_as_saved(sd_bridge, monkeypatch):
+    monkeypatch.setattr(MicroSDManager, "write_file", classmethod(_card_gone))
+    shown = []
+    monkeypatch.setattr(sd_bridge, "_show_message", lambda *args: shown.append(args))
+    sd_bridge._intercept_run_qr_display_screen(
+        types.SimpleNamespace(psbt=types.SimpleNamespace(serialize=lambda: b"signed")))
+    assert [s[2] for s in shown] == ["error"]
+
+
 # --- MicroPython display selection: /config.json, same format as the Pi's ---
 
 import json
