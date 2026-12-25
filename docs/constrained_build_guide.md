@@ -192,7 +192,7 @@ cd ..
 ```
 
 ### 2.4 Building
-**With ESP-IDF installed** (about 5 GB on disk). Once:
+Install ESP-IDF once (about 5 GB on disk):
 
 ```bash
 git clone --depth 1 -b v5.5.5 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git
@@ -205,8 +205,6 @@ Then, in each new terminal:
 source esp-idf/export.sh
 seedsigner-constrained-ui-runner/firmware/build.sh SEEDSIGNER_S2_MINI
 ```
-
-**With Docker** (a 5.9 GB download, larger on disk): skip the ESP-IDF steps and run the last command alone. It uses the builder's ESP-IDF image. This way hasn't been tested since `build.sh` last changed.
 
 The firmware ends up in `firmware/build/SEEDSIGNER_S2_MINI/`.
 
