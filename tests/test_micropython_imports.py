@@ -90,11 +90,12 @@ def test_typing_names_only_in_annotations(path):
 MPY_MODULES = {
     "_thread", "binascii", "collections", "errno", "framebuf", "gc", "io", "json",
     "machine", "math", "micropython", "os", "re", "select", "struct", "sys", "time",
-    "typing", "src", "seedsigner", "gpiozero", "ssd1306",
+    "typing", "vfs", "src", "seedsigner", "gpiozero", "ssd1306",
 }
 DEVICE_FILES = sorted(
     [p for p in (SRC / "renderers").rglob("*.py")]
-    + [SRC / "screen_state.py", SRC / "constrained_text_screens.py"]
+    + [SRC / "screen_state.py", SRC / "constrained_text_screens.py",
+       SRC / "hardware" / "microsd_mpy.py"]
     + list((SRC / "drivers").glob("*_mpy.py"))
 )
 

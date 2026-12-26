@@ -46,7 +46,15 @@ Why:
 - **A mount left in place breaks hot-swapping.** Earlier builds mounted the card once, read-write, and never unmounted it. After a swap, the Pi kept using its cached view of the previous card. While a FAT is mounted read-write, Linux marks it dirty, and the mark is cleared only on a clean unmount. So every card pulled from the Pi was left dirty.
 - **A dirty card is still readable and writable.** Linux mounts a FAT with the dirty bit set; it only warns (`fs/fat/inode.c`). The repair before writing stays, so a card that really was damaged by an unsafe ejection from a laptop gets fixed before anything is written into it.
 
-## 4. Checking it on a real Pi
+## 4. On the ESP32-S2
+
+`src/hardware/microsd_mpy.py` follows the same rule: mount for one operation, read-only unless writing. Differences from the Pi:
+
+- There's no kernel or `fsck.fat`, so a damaged card is not repaired before a write.
+- A swapped card is noticed because it doesn't answer on the old connection, and a new one is made.
+- SeedSigner's own settings are not saved to the card, because that would need it mounted read-write outside of saving a file.
+
+## 5. Checking it on a real Pi
 
 The kernel overlay and sudoers rules this needs are in [section 1.4 of the Constrained Build Guide](constrained_build_guide.md#14-hardware-configuration--sudoers).
 

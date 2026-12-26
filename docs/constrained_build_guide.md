@@ -1,6 +1,6 @@
 # Constrained UI Build Guide
 
-This guide covers how to run the constrained text UI for SeedSigner on physical hardware. The architecture supports two distinct platforms: the **Raspberry Pi Zero** (running Linux/CPython) and the **ESP32-S3** (running MicroPython 1.27).
+This guide covers how to run the constrained text UI for SeedSigner on physical hardware. The architecture supports two distinct platforms: the **Raspberry Pi Zero** (running Linux/CPython) and the **ESP32** (running MicroPython 1.27).
 
 ---
 
@@ -136,82 +136,125 @@ python3 run_seedsigner.py
 
 This replaces the standard LVGL graphical display with the constrained hardware outputs, providing a 1-to-1 functional mapping of the entire UI flow.
 
-## 2. ESP32-S3 (Under Testing, will be updated soon)
+## 2. ESP32
 
-Because our rendering engine separates state logic from hardware I/O, the entire text algorithm runs perfectly on MicroPython 1.27.
+The same app and screens on MicroPython 1.27. Stock MicroPython can't run it: it has no secp256k1, SHA-512 or HMAC. `firmware/build.sh` builds a MicroPython with those added and with SeedSigner and this repo inside, so a flashed board starts SeedSigner by itself.
+
+| Board | `BOARD` | What works |
+|---|---|---|
+| ESP32-S2 Mini (S2FN4R2, 2 MB PSRAM) | `SEEDSIGNER_S2_MINI` | Everything: seeds, loading a PSBT from the MicroSD card, signing, saving it back |
+| ESP32-S3 devkit (N16R8) | `SEEDSIGNER_S3_DEVKIT` | Screens and signing, no MicroSD yet |
+| ESP32-C3 SuperMini | `SEEDSIGNER_C3_SUPERMINI` | Screens and signing, no MicroSD yet |
+
+The steps below are for the S2 Mini. The other two differ in the board name, the chip name and the pins.
 
 ### 2.1 Requirements
-- ESP32-S3 Development Board
-- Display
-- 6x Tactile Push Buttons (for directional navigation)
-- `esptool` and `mpremote` installed on your host machine.
+- The board. For the S2 Mini, check that the listing says **S2FN4R2**: some have no PSRAM.
+- An I2C display: 128×32 or 128×64 SSD1306 OLED, or a 16×2 or 20×4 LCD with an I2C backpack.
+- Six push buttons, a SPI MicroSD module, and a small FAT32 card.
+- A Linux computer with `git`, `make`, `gcc` and Python 3.
 
-### 2.2 Flashing MicroPython
-Download the latest MicroPython 1.27 firmware for your ESP32-S3 board.
+### 2.2 Wiring
+Wire it with USB unplugged. The numbers are the GPIO labels printed on the board. [`pin_map.md`](pin_map.md) has the header positions and the S3 and C3 pins.
 
-1. Erase the flash:
-   ```bash
-   esptool.py --chip esp32s3 --port /dev/ttyUSB0 erase_flash
-   ```
-2. Write the firmware:
-   ```bash
-   esptool.py --chip esp32s3 --port /dev/ttyUSB0 write_flash -z 0 microPython-1.27-esp32s3.bin
-   ```
+| Part | Pin | S2 Mini |
+|---|---|---|
+| **Display** | SDA / SCL (or SCK) | 8 / 9 |
+| | VCC / GND | 3V3 / GND |
+| **Buttons** (other leg to GND) | UP / DOWN / LEFT / RIGHT | 4 / 5 / 6 / 7 |
+| | ENTER | 10 |
+| | KEY1 (back) | 1 |
+| **MicroSD module** | SCK / MOSI / MISO / CS | 36 / 35 / 37 / 34 |
+| | VCC / GND | See below / GND |
 
-### 2.3 Uploading the Codebase
-We use `mpremote` to copy our pure-Python logic and MicroPython-specific hardware drivers to the ESP32.
+- **Display order:** OLED modules come with VCC and GND in either order. Follow the labels, since reversed power can destroy the module.
+- **MicroSD power:** a module with its own regulator (often marked `1117`) takes **VBUS**, 5 V. One without takes **3V3**.
+- **Buttons:** on a four-legged button, use two legs that are diagonally opposite. No resistors are needed.
+
+### 2.3 Getting the sources
+The build uses Keith Mukai's [`seedsigner-micropython-builder`](https://gitlab.com/kdmukAI-bot/seedsigner-micropython-builder), which has to sit next to this repo:
 
 ```bash
-# Copy the source code and scenario JSON
-mpremote fs cp -r src/ :
-mpremote fs cp -r scenarios/ :
+mkdir seedsigner && cd seedsigner
+git clone https://github.com/aphrodoe/seedsigner-constrained-ui-runner
+git clone https://gitlab.com/kdmukAI-bot/seedsigner-micropython-builder
 
-# Copy the MicroPython entrypoint to the root so it runs on boot
-mpremote fs cp mpy_main.py :main.py
+cd seedsigner-micropython-builder
+git checkout a9f865c    # the version this was tested with
+git submodule update --init deps/micropython/upstream deps/seedsigner deps/embit
+git submodule update --init --recursive deps/esp-secp256k1
+git -C deps/micropython/upstream submodule update --init lib/micropython-lib lib/berkeley-db-1.xx
+
+# Put the SeedSigner app where the build picks it up
+SS_APP_DIR=$PWD/deps/seedsigner SS_EMBIT_DIR=$PWD/deps/embit \
+    python3 tools/stage_frozen_app.py --board SEEDSIGNER_S2_MINI
+cd ..
 ```
 
-### 2.4 Wiring & Pinout
-The full SeedSigner app picks its button pins by chip (S3, S2 or C3), including KEY1 for back: see [`pin_map.md`](pin_map.md). The demo below, `mpy_main.py`, is older and has its own pins.
+### 2.4 Building
+Install ESP-IDF once (about 5 GB on disk):
 
-By default, `mpy_main.py` expects the following wiring. (You can change these in the script).
+```bash
+git clone --depth 1 -b v5.5.5 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git
+esp-idf/install.sh esp32s2    # or esp32s3, esp32c3
+```
 
-**I2C Display (OLED or LCD):**
-- **VCC:** 3.3V or 5V (Check your display specs)
-- **GND:** GND
-- **SDA:** GPIO 8
-- **SCL:** GPIO 9
+Then, in each new terminal:
 
-**Navigation Buttons (Wired to GND):**
-- **UP:** GPIO 4
-- **DOWN:** GPIO 5
-- **LEFT:** GPIO 6
-- **RIGHT:** GPIO 7
-- **ENTER:** GPIO 15
+```bash
+source esp-idf/export.sh
+seedsigner-constrained-ui-runner/firmware/build.sh SEEDSIGNER_S2_MINI
+```
 
-### 2.5 MicroPython Native Drivers
-To avoid CPython dependencies like `Pillow` or `smbus2`, we use custom native drivers on the ESP32:
-- `src/drivers/lcd_i2c_mpy.py` uses `machine.I2C` for character LCDs.
-- `src/drivers/framebuf_mpy.py` uses the built-in `framebuf.FrameBuffer` for pixel displays like the SSD1306 OLED, converting complex Unicode icons to ASCII fallbacks automatically.
+The firmware ends up in `firmware/build/SEEDSIGNER_S2_MINI/`.
+
+### 2.5 Flashing
+Put the S2 Mini in download mode: hold **0**, tap **RST**, let go of **0**. It has to be done for every flash. Then:
+
+```bash
+pip install esptool mpremote    # in a virtual environment, or after sourcing export.sh
+cd seedsigner-constrained-ui-runner/firmware/build/SEEDSIGNER_S2_MINI
+python3 -m esptool --chip esp32s2 --port /dev/ttyACM0 --before no_reset --after no_reset \
+    write_flash @flash_args
+```
+
+Tap **RST** once when it's done.
+
+### 2.6 Choosing the display
+Without any settings, the firmware looks for a 20×4 LCD at `0x27`. For another display, put a `config.json` on the board:
+
+```bash
+echo '{"display": {"type": "oled_128x32"}}' > config.json
+mpremote fs cp config.json :config.json
+```
+
+Tap **RST** again, and SeedSigner starts. [Section 3](#3-configuration-configjson) lists the display types.
+
+### 2.7 Trying it out
+Copy [`research/silicon/psbt_1in.psbt`](../research/silicon/psbt_1in.psbt) onto the card. It belongs to a public test seed, so **never use that seed for real funds**.
+
+1. **Seeds**, enter a 12-word seed: `abandon` 11 times, then `about`. The fingerprint is `73c5da0a`.
+2. Back on the main menu, **Scan**: it lists the files on the card. Pick `psbt_1in.psbt`.
+3. Go through the review and approve.
+4. "Signed PSBT saved to SD Card!" means `signed_tx.psbt` is on the card.
+
+### 2.8 If something's wrong
+To see the log, run `mpremote repl`, press **Ctrl-C** to stop the app and **Ctrl-D** to start it again. **Ctrl-X** leaves.
+
+- **Blank screen:** check the display type in `config.json`, then the wiring. This lists what's on the I2C bus: `mpremote exec "import machine; print([hex(a) for a in machine.I2C(0, scl=machine.Pin(9), sda=machine.Pin(8)).scan()])"`
+- **LCD lit but no text:** turn the contrast screw on its backpack.
+- **"No SD Card":** the card has to be FAT32, and the module's VCC on the right pin.
 
 ---
 
 ## 3. Configuration (`config.json`)
 
-The engine behavior and hardware initialization are controlled via `config.json` in the root of the runner directory. When running the main SeedSigner OS flow, this file must accurately reflect your hardware setup.
+The display is chosen in `config.json`: in the root of the runner directory on the Pi, in the root of the board's filesystem on the ESP32. When running the main SeedSigner OS flow, this file must accurately reflect your hardware setup.
 
 ```json
 {
   "display": {
-    "type": "oled_128x32",
-    "i2c_address": "0x3C",
-    "i2c_bus": 1
-  },
-  "audio": {
-    "enabled": false,
-    "gpio_pin": 18
-  },
-  "input": {
-    "type": "keyboard"
+    "type": "oled_128x32"
   }
 }
 ```
@@ -222,16 +265,7 @@ The engine behavior and hardware initialization are controlled via `config.json`
   * `"oled_128x64"` - SSD1306 128x64 pixel OLED (I2C)
   * `"lcd_16x2"` - Standard 16x2 character LCD with I2C backpack
   * `"lcd_20x4"` - Standard 20x4 character LCD with I2C backpack
-  * `"epaper_200x200"` - Waveshare 1.54" E-Paper display (SPI)
-* **`i2c_address`**: The I2C address of your display (e.g. `"0x3C"` for most OLEDs, `"0x27"` for most LCD backpacks).
-* **`i2c_bus`**: The hardware I2C bus number (typically `1` for Raspberry Pi).
+  * `"epaper_200x200"` - Waveshare 1.54" E-Paper display (SPI, Pi only)
+* **`i2c_address`** (ESP32 only): The I2C address of your display, if it isn't the usual one: `"0x3C"` for OLEDs, `"0x27"` for LCD backpacks. The Pi always uses those two, on I2C bus 1.
 
-### 3.2 Audio Settings
-* **`enabled`**: `true` or `false`. If enabled, the engine will trigger PWM buzzer sounds during specific screen events (like errors or success screens).
-* **`gpio_pin`**: The BCM GPIO pin number the positive leg of the buzzer is connected to (e.g. `18`).
-
-### 3.3 Input Settings
-* **`type`**: The input driver to initialize.
-  * `"keyboard"` - SSH/terminal keyboard listener (Maps WASD/Arrows to directions, Enter to select, and 'b' or ESC to back).
-  * `"gpio"` - Standard SeedSigner GPIO push buttons (Requires physical buttons wired to the Pi).
-  * `"none"` - Disables local inputs (useful for passive simulators).
+Buttons need no setting: their pins are fixed for the Pi and for each ESP32 chip. On the Pi, the keyboard also works when SeedSigner is started from a terminal.

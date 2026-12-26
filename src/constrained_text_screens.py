@@ -17,12 +17,20 @@ try:
 except ImportError:
     IS_MICROPYTHON = False
 
+if IS_MICROPYTHON:
+    # sd_* are part of the API: the app calls them on this module.
+    from src.hardware.microsd_mpy import MicroSDManager, sd_ensure, sd_live, sd_poll
+else:
+    from src.hardware.microsd import MicroSDManager
+
 # Global state
 _current_state = None
 _renderer = None
 _hardware_input = None
 _result_queue = []
 _initialized = False
+_last_tick = 0
+_TICK_MS = 300    # one animation step, as in src/main.py: a scrolling line moves one character
 
 # Sentinel values for BACK and POWER from the contract
 RET_CODE__BACK_BUTTON = 1000
@@ -136,11 +144,8 @@ def _mpy_display():
         import ssd1306
         from src.drivers.framebuf_mpy import MicroPythonFramebufRenderer
         width, height = (int(n) for n in kind[5:].split("x"))
-        display = MicroPythonFramebufRenderer(ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C),
-                                              width=width, height=height)
-        if height == 32:
-            display.rows = 3  # the bezel hides the 4th row; display_manager does the same on the Pi
-        return display
+        return MicroPythonFramebufRenderer(ssd1306.SSD1306_I2C(width, height, i2c, addr=addr or 0x3C),
+                                           width=width, height=height)
     raise ValueError("Unknown display type: " + kind)
 
 
@@ -169,11 +174,31 @@ def init():
     # Monkey-patch lvgl_screen_runner to intercept optical flows
     try:
         import seedsigner.gui.lvgl_screen_runner as runner
-        runner.run_camera_scan = _intercept_run_camera_scan
-        runner.run_camera_entropy = _intercept_run_camera_entropy
-        runner.run_qr_display_screen = _intercept_run_qr_display_screen
-        
-        # Prevent upstream Renderer from trying to claim SPI0 for ST7789
+        import seedsigner.models.encode_qr
+    except ImportError:
+        return
+    runner.run_camera_scan = _intercept_run_camera_scan
+    runner.run_camera_entropy = _intercept_run_camera_entropy
+    runner.run_qr_display_screen = _intercept_run_qr_display_screen
+
+    # The real UR encoders need the native cUR module; these only carry the data to
+    # _intercept_run_qr_display_screen, which saves it to the card.
+    class DummyPsbtEncoder:
+        def __init__(self, psbt, **kwargs):
+            self.psbt = psbt
+    seedsigner.models.encode_qr.UrPsbtQrEncoder = DummyPsbtEncoder
+
+    class DummyXpubEncoder:
+        def __init__(self, seed, derivation, network, sig_type, **kwargs):
+            self.seed = seed
+            self.derivation = derivation
+            self.network = network
+            self.sig_type = sig_type
+    seedsigner.models.encode_qr.UrXpubQrEncoder = DummyXpubEncoder
+
+    # Prevent upstream Renderer from trying to claim SPI0 for ST7789. The ESP32 build
+    # of the app doesn't include these drivers.
+    try:
         from seedsigner.hardware.displays.display_driver import DisplayDriverFactory
         class DummyDisplay:
             width = 240
@@ -182,25 +207,10 @@ def init():
             def clear(self, *args, **kwargs): pass
             def show(self, *args, **kwargs): pass
         DisplayDriverFactory.instantiate_display_driver = lambda *args, **kwargs: DummyDisplay()
-        
-        # Patch UR encoders to avoid cUR dependency crash on Pi
-        import seedsigner.models.encode_qr
-        class DummyPsbtEncoder:
-            def __init__(self, psbt, **kwargs):
-                self.psbt = psbt
-        seedsigner.models.encode_qr.UrPsbtQrEncoder = DummyPsbtEncoder
-        
-        class DummyXpubEncoder:
-            def __init__(self, seed, derivation, network, sig_type, **kwargs):
-                self.seed = seed
-                self.derivation = derivation
-                self.network = network
-                self.sig_type = sig_type
-        seedsigner.models.encode_qr.UrXpubQrEncoder = DummyXpubEncoder
-        
-        print("constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.")
     except ImportError:
         pass
+
+    print("constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.")
 
 # --- LVGL Stubs for unmodified upstream SeedSigner ---
 def native_display_init(width=0, height=0):
@@ -217,83 +227,50 @@ def set_screensaver_timeout(ms):
     pass
 
 # --- Optical Flow Interception ---
-def _intercept_run_camera_entropy(*, seed_hash=None):
-    global _current_state
-    from src.screen_state import ScreenState, ScreenType
-    # Fallback to Dice for constrained displays
-    cfg = {
-        "title": "Camera Offline",
-        "text": "Image Entropy is not supported on this hardware. Please use Dice Rolls.",
-        "status_type": "warning",
+def _show_message(title, text, status_type):
+    """Draw a one-button message and wait until it's dismissed."""
+    _make_screen_builder(ScreenType.LARGE_ICON_STATUS)({
+        "top_nav": {"title": title},
+        "text": text,
+        "status_type": status_type,
         "button_data": [{"text": "OK"}]
-    }
-    state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
-    _current_state = state
-    _renderer.render(state)
-    
+    })
+
     # Flush pending inputs to avoid auto-dismissal
     clear_result_queue()
     if hasattr(HardwareInput, '_keyboard_hook'):
         while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-        
+
     time.sleep(0.5) # Network debounce for SSH keyboard emulator
-    
-    # Wait for user input to clear the warning
     while True:
         event = poll_for_result()
-        if event is not None:
-            if event[0] == "button_selected":
-                break
+        if event is not None and event[0] == "button_selected":
+            break
         time.sleep(0.05)
-        
+
+def _intercept_run_camera_entropy(*, seed_hash=None):
+    # Fallback to Dice for constrained displays
+    _show_message("Camera Offline",
+                  "Image Entropy is not supported on this hardware. Please use Dice Rolls.",
+                  "warning")
     return None # Upstream treats None as Cancelled and returns gracefully
 
 def _intercept_run_camera_scan(decoder, *, instructions_text=None):
-    global _current_state
-    try:
-        from src.hardware.microsd import MicroSDManager
-    except ImportError:
-        class MicroSDManager:
-            @classmethod
-            def list_files(cls): return []
-    
     from seedsigner.hardware.scan_consumer import ScanResult
     
     files = MicroSDManager.list_files()
     if not files:
-        cfg = {
-            "title": "No SD Card",
-            "text": "Please insert an SD card with .psbt or .json files.",
-            "status_type": "error",
-            "button_data": [{"text": "OK"}]
-        }
-        state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
-        _current_state = state
-        _renderer.render(state)
-        
-        # Flush pending inputs
-        clear_result_queue()
-        if hasattr(HardwareInput, '_keyboard_hook'):
-            while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-            
-        time.sleep(0.5) # Network debounce
-        while True:
-            event = poll_for_result()
-            if event is not None and event[0] == "button_selected":
-                break
-            time.sleep(0.05)
+        _show_message("No SD Card", "Please insert an SD card with .psbt or .json files.", "error")
         return ScanResult(decoder, False, True, "cancelled", 0, 0)
         
     # Build list for user
     button_data = [{"text": f} for f in files]
     cfg = {
-        "title": "Load from SD Card",
+        "top_nav": {"title": "Load from SD Card"},
         "button_data": button_data
     }
     
-    state = ScreenState(ScreenType.BUTTON_LIST, cfg)
-    _current_state = state
-    _renderer.render(state)
+    _make_screen_builder(ScreenType.BUTTON_LIST)(cfg)
     
     time.sleep(0.5) # Network debounce
     
@@ -309,7 +286,11 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
         time.sleep(0.05)
         
     filename = files[selected_index]
-    file_bytes = MicroSDManager.read_file(filename)
+    try:
+        file_bytes = MicroSDManager.read_file(filename)
+    except OSError:
+        _show_message("SD Card Error", "Couldn't read the file. Is the card still in?", "error")
+        return ScanResult(decoder, False, True, "cancelled", 0, 0)
     # If the file is a raw binary PSBT, convert it to base64 so the QR decoder can parse it
     if file_bytes.startswith(b"psbt\xff"):
         import binascii
@@ -323,50 +304,26 @@ def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     return ScanResult(decoder, True, False, "complete", 1, 0)
 
 def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):
-    global _current_state
-    try:
-        from src.hardware.microsd import MicroSDManager
-    except ImportError:
-        class MicroSDManager:
-            @classmethod
-            def write_file(cls, name, data): pass
-            
     status_text = "Data written to SD Card."
     
-    if hasattr(encoder, "psbt"):
-        psbt_bytes = encoder.psbt.serialize()
-        MicroSDManager.write_file("signed_tx.psbt", psbt_bytes)
-        status_text = "Signed PSBT saved to SD Card!"
-    elif hasattr(encoder, "xpub_data") or hasattr(encoder, "derivation"):
-        from seedsigner.models.encode_qr import build_xpub_data
-        xd = build_xpub_data(getattr(encoder, "seed", None), 
-                             getattr(encoder, "derivation", ""), 
-                             getattr(encoder, "network", "main"), 
-                             getattr(encoder, "sig_type", ""))
-        MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
-        status_text = "XPUB saved to SD Card!"
-        
-    cfg = {
-        "title": "Success",
-        "text": status_text,
-        "status_type": "success",
-        "button_data": [{"text": "OK"}]
-    }
-    state = ScreenState(ScreenType.LARGE_ICON_STATUS, cfg)
-    _current_state = state
-    _renderer.render(state)
-    
-    # Flush pending inputs
-    clear_result_queue()
-    if hasattr(HardwareInput, '_keyboard_hook'):
-        while HardwareInput._keyboard_hook.read_event(timeout=0): pass
-        
-    time.sleep(0.5) # Network debounce
-    while True:
-        event = poll_for_result()
-        if event is not None and event[0] == "button_selected":
-            break
-        time.sleep(0.05)
+    try:
+        if hasattr(encoder, "psbt"):
+            psbt_bytes = encoder.psbt.serialize()
+            MicroSDManager.write_file("signed_tx.psbt", psbt_bytes)
+            status_text = "Signed PSBT saved to SD Card!"
+        elif hasattr(encoder, "xpub_data") or hasattr(encoder, "derivation"):
+            from seedsigner.models.encode_qr import build_xpub_data
+            xd = build_xpub_data(getattr(encoder, "seed", None), 
+                                 getattr(encoder, "derivation", ""), 
+                                 getattr(encoder, "network", "main"), 
+                                 getattr(encoder, "sig_type", ""))
+            MicroSDManager.write_file("xpub.txt", xd.xpubstring.encode())
+            status_text = "XPUB saved to SD Card!"
+    except OSError:
+        _show_message("SD Card Error", "Not saved. Check the SD card and try again.", "error")
+        return
+
+    _show_message("Success", status_text, "success")
 
 def get_inactive_time_ms():
     global _hardware_input
@@ -390,7 +347,7 @@ def clear_result_queue():
     _result_queue.clear()
 
 def poll_for_result():
-    global _current_state, _renderer, _hardware_input, _result_queue
+    global _current_state, _renderer, _hardware_input, _result_queue, _last_tick
     
     if _result_queue:
         return _result_queue.pop(0)
@@ -471,9 +428,14 @@ def poll_for_result():
         if diff > 2.5:
             result_tuple = ("button_selected", 0, "OK")
 
-    # Animation ticking
-    if _current_state.tick():
-        needs_render = True
+    # Animations step on a clock, not on every poll, which would scroll text faster
+    # than it can be read. It also spares a slow display a redraw per poll.
+    now = time.ticks_ms() if IS_MICROPYTHON else int(time.time() * 1000)
+    elapsed = time.ticks_diff(now, _last_tick) if IS_MICROPYTHON else now - _last_tick
+    if not 0 <= elapsed < _TICK_MS:
+        _last_tick = now
+        if _current_state.tick():
+            needs_render = True
         
     if needs_render:
         _draw(_current_state)

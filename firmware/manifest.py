@@ -28,6 +28,10 @@ package("embit", base_path=_B + "/deps/embit/src")
 # ponytail: frozen as top-level "src"; give it a real package name before D1 ships.
 package("src", base_path="..")
 
+# Starts the app at power-on.
+module("mpy_launcher.py", base_path="..")
+module("main.py", base_path=".")
+
 # The SeedSigner app, staged by Keith's stager into <builder>/frozen_app/:
 #   cd seedsigner-micropython-builder
 #   SS_APP_DIR=$PWD/deps/seedsigner SS_EMBIT_DIR=$PWD/deps/embit \
