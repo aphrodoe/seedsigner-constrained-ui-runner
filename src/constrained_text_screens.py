@@ -30,6 +30,9 @@ _hardware_input = None
 _result_queue = []
 _initialized = False
 _last_tick = 0
+# The S2 Mini loads a 100 KB PSBT in 1.5 s and runs out of memory somewhere above that,
+# after freezing for ten. A 10-input transaction is about 1.5 KB.
+_MAX_FILE_BYTES = 100_000
 _TICK_MS = 300    # one animation step, as in src/main.py: a scrolling line moves one character
 
 # Sentinel values for BACK and POWER from the contract
@@ -255,52 +258,64 @@ def _intercept_run_camera_entropy(*, seed_hash=None):
                   "warning")
     return None # Upstream treats None as Cancelled and returns gracefully
 
+def _choose(title, labels):
+    """Draw a list and return the index picked, or None for back."""
+    _make_screen_builder(ScreenType.BUTTON_LIST)({
+        "top_nav": {"title": title},
+        "button_data": [{"text": label} for label in labels]
+    })
+    time.sleep(0.5) # Network debounce
+    while True:
+        event = poll_for_result()
+        if event is not None and event[0] == "button_selected":
+            return None if event[1] == RET_CODE__BACK_BUTTON else event[1]
+        time.sleep(0.05)
+
 def _intercept_run_camera_scan(decoder, *, instructions_text=None):
     from seedsigner.hardware.scan_consumer import ScanResult
     
+    cancelled = ScanResult(decoder, False, True, "cancelled", 0, 0)
+
     files = MicroSDManager.list_files()
     if not files:
         _show_message("No SD Card", "Please insert an SD card with .psbt or .json files.", "error")
-        return ScanResult(decoder, False, True, "cancelled", 0, 0)
-        
-    # Build list for user
-    button_data = [{"text": f} for f in files]
-    cfg = {
-        "top_nav": {"title": "Load from SD Card"},
-        "button_data": button_data
-    }
-    
-    _make_screen_builder(ScreenType.BUTTON_LIST)(cfg)
-    
-    time.sleep(0.5) # Network debounce
-    
-    selected_index = None
-    while True:
-        event = poll_for_result()
-        if event is not None:
-            if event[0] == "button_selected":
-                if event[1] == RET_CODE__BACK_BUTTON:
-                    return ScanResult(decoder, False, True, "cancelled", 0, 0)
-                selected_index = event[1]
-                break
-        time.sleep(0.05)
-        
+        return cancelled
+
+    selected_index = _choose("Load from SD Card", files)
+    if selected_index is None:
+        return cancelled
+
     filename = files[selected_index]
     try:
-        file_bytes = MicroSDManager.read_file(filename)
+        file_bytes = MicroSDManager.read_file(filename, max_bytes=_MAX_FILE_BYTES)
+        # If the file is a raw binary PSBT, convert it to base64 so the QR decoder can parse it
+        if file_bytes.startswith(b"psbt\xff"):
+            import binascii
+            file_text = binascii.b2a_base64(file_bytes).decode('utf-8').strip()
+        else:
+            file_text = file_bytes.decode('utf-8').strip()
     except OSError:
         _show_message("SD Card Error", "Couldn't read the file. Is the card still in?", "error")
-        return ScanResult(decoder, False, True, "cancelled", 0, 0)
-    # If the file is a raw binary PSBT, convert it to base64 so the QR decoder can parse it
-    if file_bytes.startswith(b"psbt\xff"):
-        import binascii
-        file_text = binascii.b2a_base64(file_bytes).decode('utf-8').strip()
-    else:
-        file_text = file_bytes.decode('utf-8').strip()
-        
+        return cancelled
+    except UnicodeError:  # a ValueError, so it has to come first
+        _show_message("Can't Use File", "This file isn't text or a transaction.", "error")
+        return cancelled
+    except ValueError:
+        _show_message("File Too Large", "The limit is %d KB." % (_MAX_FILE_BYTES // 1000), "error")
+        return cancelled
+
     # Feed it into the decoder as if it was scanned from a camera frame
     decoder.add_data(file_text)
-    
+
+    # The decoder goes by content alone. A scanned code is what the user sees; a file is
+    # only what its name claims, so a .psbt must hold a transaction, and settings, which
+    # the app applies without asking, need a yes.
+    if filename.lower().endswith(".psbt") and not decoder.is_psbt:
+        _show_message("Not a Transaction", "This .psbt file doesn't hold a valid transaction.", "error")
+        return cancelled
+    if decoder.is_settings and _choose("Change settings?", ["Cancel", "Apply settings"]) != 1:
+        return cancelled
+
     return ScanResult(decoder, True, False, "complete", 1, 0)
 
 def _intercept_run_qr_display_screen(encoder, *, allow_screensaver=False):

@@ -216,11 +216,15 @@ class Recorded:
 
 
 class FakeDecoder:
+    is_psbt = is_settings = False
+
     def __init__(self):
         self.data = []
 
     def add_data(self, text):
         self.data.append(text)
+        self.is_psbt = text.startswith("cHNidP")
+        self.is_settings = text.startswith("settings::")
 
 
 @pytest.fixture
@@ -229,7 +233,7 @@ def sd_bridge(bridge, monkeypatch):
     card = {"files": [], "contents": {}, "reads": [], "writes": []}
     monkeypatch.setattr(MicroSDManager, "list_files", classmethod(lambda cls: list(card["files"])))
     monkeypatch.setattr(MicroSDManager, "read_file",
-                        classmethod(lambda cls, name: card["reads"].append(name) or card["contents"][name]))
+                        classmethod(lambda cls, name, max_bytes=None: card["reads"].append(name) or card["contents"][name]))
     monkeypatch.setattr(MicroSDManager, "write_file",
                         classmethod(lambda cls, name, data, binary=True: card["writes"].append((name, data))))
     for name, attrs in {
@@ -273,6 +277,38 @@ def test_scan_base64s_a_binary_psbt(sd_bridge):
     assert decoder.data == [base64.b64encode(raw).decode()]
 
 
+@pytest.mark.parametrize("name, data", [
+    ("pay.psbt", b"settings::v1 name=x dire_warn=D"),      # settings behind a transaction's name
+    ("PAY.PSBT", b"abandon about"),
+    ("pay.psbt", b"\xff\xfe\x81" * 30),                    # not text
+])
+def test_scan_refuses_a_psbt_file_without_a_transaction(sd_bridge, name, data):
+    sd_bridge._sd["files"], sd_bridge._sd["contents"] = [name], {name: data}
+    result = sd_bridge._intercept_run_camera_scan(FakeDecoder())
+    assert sd_bridge._current_state.screen_type == ScreenType.LARGE_ICON_STATUS
+    assert result.args[1:4] == (False, True, "cancelled")
+
+
+@pytest.mark.parametrize("answer, accepted", [(0, False), (1, True), (RET_CODE__BACK_BUTTON, False)])
+def test_settings_from_a_card_need_a_yes(sd_bridge, answer, accepted):
+    sd_bridge._sd["files"], sd_bridge._sd["contents"] = ["s.txt"], {"s.txt": b"settings::v1 name=x"}
+    sd_bridge._events += [("button_selected", 0, "s.txt"), ("button_selected", answer, "")]
+    result = sd_bridge._intercept_run_camera_scan(FakeDecoder())
+    assert sd_bridge._current_state.items[0]["label"] == "Cancel"
+    assert result.args[1] is accepted and result.args[2] is not accepted
+
+
+def test_scan_refuses_a_file_over_the_limit(sd_bridge, monkeypatch):
+    sd_bridge._sd["files"] = ["big.psbt"]
+    def read(cls, name, max_bytes=None):
+        assert max_bytes == 100_000
+        raise ValueError("File too large")
+    monkeypatch.setattr(MicroSDManager, "read_file", classmethod(read))
+    decoder = FakeDecoder()
+    result = sd_bridge._intercept_run_camera_scan(decoder)
+    assert decoder.data == [] and result.args[1:4] == (False, True, "cancelled")
+
+
 def test_scan_back_cancels_without_reading(sd_bridge):
     sd_bridge._sd["files"] = ["tx.psbt"]
     sd_bridge._events.append(("button_selected", RET_CODE__BACK_BUTTON, "back"))
@@ -301,7 +337,7 @@ def test_sd_screens_draw_on_a_line_driver(sd_bridge, monkeypatch):
     monkeypatch.setattr(sd_bridge, "_renderer", oled)
     names = ["f%d.psbt" % i for i in range(5)]
     sd_bridge._sd["files"] = names
-    sd_bridge._sd["contents"] = {n: b"x" for n in names}
+    sd_bridge._sd["contents"] = {n: b"psbt\xff" for n in names}
     sd_bridge._intercept_run_camera_scan(FakeDecoder())
     state = sd_bridge._current_state
     for _ in range(4):

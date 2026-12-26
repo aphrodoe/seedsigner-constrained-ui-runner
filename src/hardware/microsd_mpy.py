@@ -71,7 +71,14 @@ class MicroSDManager:
         files = []
         try:
             with _Mounted():
-                for entry in os.ilistdir(cls.MOUNT_POINT):
+                entries = os.ilistdir(cls.MOUNT_POINT)
+                while True:
+                    try:
+                        entry = next(entries)
+                    except StopIteration:
+                        break
+                    except UnicodeError:  # one damaged name mustn't hide the others
+                        continue
                     name = entry[0]
                     if (entry[1] == 0x8000 and not name.startswith(".")
                             and any(name.lower().endswith(e) for e in extensions)):
@@ -81,9 +88,13 @@ class MicroSDManager:
         return sorted(files)
 
     @classmethod
-    def read_file(cls, filename):
+    def read_file(cls, filename, max_bytes=None):
+        """Raises ValueError, without reading it, for a file over max_bytes."""
+        path = cls.MOUNT_POINT + "/" + filename
         with _Mounted():
-            with open(cls.MOUNT_POINT + "/" + filename, "rb") as f:
+            if max_bytes is not None and os.stat(path)[6] > max_bytes:
+                raise ValueError("File too large")
+            with open(path, "rb") as f:
                 return f.read()
 
     @classmethod
