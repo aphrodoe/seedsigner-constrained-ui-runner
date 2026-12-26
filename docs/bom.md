@@ -42,14 +42,16 @@ Any PCB maker works. For reference, bare boards in November 2026:
 | IndiPCB | ₹1,272 incl. GST | 5 working days |
 | LionCircuits | ₹1,204 + GST | 5–6 working days |
 
-**With the SMD parts already soldered:** JLCPCB quoted **$27.49 for 5 boards** (≈ $5.50 each)
-in December 2026, before shipping and import duty. That quote covered the boards
-(lead-free HASL), 19 SMD parts, and the assembly. One of those parts was a 5-way switch.
-Eight SMD tactile switches have since replaced it (the d-pad and KEY1–3), so the board now
-has 26 SMD parts and a new quote will differ slightly. The TS-1187A is a JLCPCB Basic
-part, so the 5-way switch's extended-part fee drops out. The TS-1102S is an Extended part
-like the 5-way switch, so the fees stay the same. Only the headers still need soldering by
-hand.
+**With all 26 SMD parts already soldered**, buttons included, JLCPCB quoted in December 2026,
+for 5 boards with lead-free HASL, before shipping and import duty:
+
+| Board | 5 boards | Each |
+|---|---|---|
+| `hardware/carrier/` (TS-1187A) | $20.99 | $4.20 |
+| `hardware/carrier-6x6/` (TS-1102S) | $25.01 | $5.00 |
+
+Only the headers still need soldering by hand. The TS-1102S costs more mainly because it's a
+JLCPCB Extended part, with a fee of about $3 per order.
 
 Upload `carrier_gerbers.zip`, `carrier_bom.csv` and `carrier_cpl.csv` from the board's
 `fab/` folder, and check the part rotations in the preview. In the CPL, Q1 and Q2 are set

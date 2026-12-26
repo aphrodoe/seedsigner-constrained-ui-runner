@@ -25,4 +25,5 @@ LOLIN's S2 Mini v1.0.0 drawings and typical 0.96" OLED module dimensions. The te
 OLED is illustrative. The tactile switches are a simple stand-in too, drawn from XKB's
 TS-1187A drawing, because KiCad's library has no 3D model for that part.
 
-The renders don't follow later layout changes.
+Pictures 1a to 1c show the current board. The later ones are from before the labels were enlarged,
+and the 3D models they use aren't in the repo.
