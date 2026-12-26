@@ -159,6 +159,7 @@ users.
 |---|---|
 | [Build guide](docs/constrained_build_guide.md) | Wiring, software setup and `config.json` for the Pi Zero and ESP32 |
 | [MicroSD workflow](docs/microsd_workflow_guide.md) | How PSBTs move on and off the card, and why it's read-only by default |
+| [SD card security](docs/sd_card_security.md) | What a card exposes that a camera doesn't, what was tested, and what's still open |
 | [Text UI design guide](docs/text_ui_design_guide.md) | Display tiers, pagination, sliding windows, icon mapping |
 | [Pin map](docs/pin_map.md) · [BOM](docs/bom.md) | The carrier board |
 | [Screen survey](research/screens/README.md) | Displays compared on cost, lifetime, availability and reliability |

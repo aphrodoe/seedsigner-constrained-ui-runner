@@ -1,0 +1,89 @@
+# 2026-12-26, ESP32-S2 Mini, firmware f6912c4+#28
+SeedSigner constrained, ESP32-S2 Mini with ESP32-S2FN4R2
+free 1999392
+card ['laptop_test.txt', 'psbt_1in.psbt', 'signed_by_hand_1.psbt', 'signed_by_hand_2.psbt', 'signed_tx.psbt', 'test_tx.psbt', 'verify_microsd.txt']
+valid                        581 ms  type=psbt__base64 complete=True psbt=1 in 2 out []  unmounted=True
+empty file                   714 ms  type=invalid complete=False []  unmounted=True
+cut in half                  650 ms  type=invalid complete=False []  unmounted=True
+magic only                   637 ms  type=invalid complete=False []  unmounted=True
+huge length field            639 ms  type=invalid complete=False []  unmounted=True
+2 GB length field            653 ms  type=invalid complete=False []  unmounted=True
+random bytes                 531 ms  RAISED UnicodeError:  []  unmounted=True
+not UTF-8                    522 ms  RAISED UnicodeError:  []  unmounted=True
+seed words in a text file    764 ms  type=seed__mnemonic complete=True []  unmounted=True
+settings text                527 ms  type=settings complete=True []  unmounted=True
+150 mutated PSBTs {'parsed': 100, 'not complete': 50}
+free 1986944
+200000 byte file           11531 ms  RAISED MemoryError: memory allocation failed, allocating 266669 bytes []  unmounted=True
+700000 byte file            7418 ms  RAISED MemoryError: memory allocation failed, allocating 933338 bytes []  unmounted=True
+1500000 byte file           8502 ms  RAISED MemoryError: memory allocation failed, allocating 767488 bytes []  unmounted=True
+5000000 byte file           8502 ms  RAISED MemoryError: memory allocation failed, allocating 767488 bytes []  unmounted=True
+free 1991136
+card ['laptop_test.txt', 'psbt_1in.psbt', 'signed_by_hand_1.psbt', 'signed_by_hand_2.psbt', 'signed_tx.psbt', 'test_tx.psbt', 'verify_microsd.txt']
+
+# fuzz_fat.py, unix MicroPython 1.27 (o = ASan or UBSan build)
+oa16_1: 1 38846 images, slowest ms 51 {'wrote': 7699, 'mounted': 33781, 'list UnicodeError': 2817, 'read OSError': 5189, 'write OSError': 27, 'list OSError': 3, 'mount refused': 5065, 'read': 120532}
+oa16_2: 2 37069 images, slowest ms 58 {'list UnicodeError': 2826, 'mounted': 32160, 'wrote': 7296, 'read OSError': 5073, 'list OSError': 2, 'write OSError': 20, 'mount refused': 4909, 'read': 113951}
+oa32_1: 101 37755 images, slowest ms 10 {'list UnicodeError': 2265, 'mounted': 27788, 'wrote': 6136, 'read OSError': 4520, 'list OSError': 644, 'write OSError': 34, 'mount refused': 9967, 'read': 94167}
+oa32_2: 102 39286 images, slowest ms 12 {'wrote': 6475, 'mounted': 28854, 'list UnicodeError': 2313, 'read OSError': 4737, 'list OSError': 668, 'write OSError': 35, 'mount refused': 10432, 'read': 98032}
+oa32_3: 103 34806 images, slowest ms 11 {'wrote': 5694, 'mounted': 25641, 'list UnicodeError': 2025, 'read OSError': 4178, 'list OSError': 622, 'write OSError': 32, 'mount refused': 9165, 'read': 86812}
+ou16_1: 21 42843 images, slowest ms 53 {'wrote': 8585, 'mounted': 37279, 'list UnicodeError': 3101, 'read OSError': 6036, 'write OSError': 23, 'list OSError': 2, 'mount refused': 5564, 'read': 132236}
+ou16_2: 22 39573 images, slowest ms 54 {'wrote': 7910, 'mounted': 34489, 'list UnicodeError': 2904, 'read OSError': 5385, 'write OSError': 23, 'mount refused': 5084, 'read': 122697}
+ou32_1: 301 43230 images, slowest ms 11 {'list UnicodeError': 2569, 'mounted': 31826, 'wrote': 7078, 'read OSError': 5102, 'list OSError': 736, 'write OSError': 46, 'mount refused': 11404, 'read': 108079}
+ou32_2: 302 43739 images, slowest ms 12 {'list UnicodeError': 2590, 'mounted': 32207, 'wrote': 7171, 'read OSError': 5192, 'list OSError': 729, 'write OSError': 46, 'mount refused': 11532, 'read': 109595}
+ou32_3: 303 44071 images, slowest ms 10 {'list UnicodeError': 2585, 'mounted': 32454, 'wrote': 7274, 'read OSError': 5274, 'list OSError': 779, 'write OSError': 48, 'mount refused': 11617, 'read': 110189}
+
+# After the fixes: device_bad_files.py
+SeedSigner constrained, ESP32-S2 Mini with ESP32-S2FN4R2
+free 1957024
+card ['laptop_test.txt', 'psbt_1in.psbt', 'signed_by_hand_1.psbt', 'signed_by_hand_2.psbt', 'signed_tx.psbt', 'test_tx.psbt', 'verify_microsd.txt']
+valid                        589 ms  type=psbt__base64 complete=True psbt=1 in 2 out []  unmounted=True
+empty file                   654 ms  type=invalid complete=False [('Not a Transaction', "This .psbt file doesn't hold a valid tra")]  unmounted=True
+cut in half                  681 ms  type=invalid complete=False [('Not a Transaction', "This .psbt file doesn't hold a valid tra")]  unmounted=True
+magic only                   666 ms  type=invalid complete=False [('Not a Transaction', "This .psbt file doesn't hold a valid tra")]  unmounted=True
+huge length field            667 ms  type=invalid complete=False [('Not a Transaction', "This .psbt file doesn't hold a valid tra")]  unmounted=True
+2 GB length field            686 ms  type=invalid complete=False [('Not a Transaction', "This .psbt file doesn't hold a valid tra")]  unmounted=True
+random bytes                 534 ms  type=None complete=False [("Can't Use File", "This file isn't text or a transaction.")]  unmounted=True
+not UTF-8                    526 ms  type=None complete=False [("Can't Use File", "This file isn't text or a transaction.")]  unmounted=True
+seed words in a text file    793 ms  type=seed__mnemonic complete=True []  unmounted=True
+settings text               1032 ms  type=settings complete=True []  unmounted=True
+150 mutated PSBTs {'parsed': 100, 'not complete': 50}
+free 1952720
+200000 byte file             522 ms  type=None complete=False [('File Too Large', 'The limit is 100 KB.')]  unmounted=True
+700000 byte file             522 ms  type=None complete=False [('File Too Large', 'The limit is 100 KB.')]  unmounted=True
+1500000 byte file            522 ms  type=None complete=False [('File Too Large', 'The limit is 100 KB.')]  unmounted=True
+5000000 byte file            522 ms  type=None complete=False [('File Too Large', 'The limit is 100 KB.')]  unmounted=True
+free 1952720
+card ['laptop_test.txt', 'psbt_1in.psbt', 'signed_by_hand_1.psbt', 'signed_by_hand_2.psbt', 'signed_tx.psbt', 'test_tx.psbt', 'verify_microsd.txt']
+
+# After the fixes: device_disguised_settings.py
+constrained_text_screens: init() called by SeedSigner View layer.
+constrained_text_screens: 21x3 display initialized.
+constrained_text_screens: monkey-patched lvgl_screen_runner and upstream display.
+Set LANGUAGE locale to en
+before E abbr dire_warn
+Set LANGUAGE locale to en
+   opening_splash_screen | None | None
+   main_menu_screen | Home | None
+   button_list_screen | Load from SD Card | None
+  -> picked zz_payment.psbt
+   large_icon_status_screen | Not a Transaction | This .psbt file doesn't hold a valid transaction.
+   main_menu_screen | Home | None
+   button_list_screen | Load from SD Card | None
+  -> picked zz_garbage.psbt
+   large_icon_status_screen | Can't Use File | This file isn't text or a transaction.
+   main_menu_screen | Home | None
+   button_list_screen | Load from SD Card | None
+  -> picked zz_settings.txt
+   button_list_screen | Change settings? | None
+  -> answered Cancel ; dire warnings before that: E
+   main_menu_screen | Home | None
+   button_list_screen | Load from SD Card | None
+  -> picked zz_settings.txt
+   button_list_screen | Change settings? | None
+  -> answered Apply settings ; dire warnings before that: E
+Set LANGUAGE locale to en
+   settings_qr_confirmation_screen | Settings QR | Settings updated in temporary memory
+   main_menu_screen | Home | None
+after D
+['laptop_test.txt', 'psbt_1in.psbt', 'signed_by_hand_1.psbt', 'signed_by_hand_2.psbt', 'signed_tx.psbt', 'test_tx.psbt', 'verify_microsd.txt']
