@@ -80,9 +80,9 @@ What limits this now: the card is mounted read-only except while a file is saved
 - Reports a failed save instead of claiming success.
 - Checks a file's size and contents before the app acts on it (sections 2 and 3). The Pi uses the same checks, but they haven't been tried on one yet.
 
-## Not about the card, but worse
+## Development builds and USB
 
-The current firmware leaves MicroPython's console open over USB. **Whoever connects a computer while a seed is loaded can stop the app and read the seed.** That's useful during development and has to go before real use. Until then, power the device from a charger or a battery, not a computer.
+Today's firmware is a development build: it keeps MicroPython's console open over USB, for testing and for choosing the display. That also gives a connected computer access to the device's memory, including a loaded seed. MicroPython can be built without the console, and release builds will be. With a development build, use test seeds, or power the device from a charger or a battery.
 
 ## To do
 
