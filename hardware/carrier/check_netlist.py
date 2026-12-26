@@ -27,13 +27,10 @@ J2 = ["DISP_RST", "DISP_DC", "DISP_CS", "SPI_MISO", "SPI_SCK", "SPI_MOSI", "SD_C
 J3 = ["GND", "VDISP", "SCL_D", "SDA_D"]
 J7 = ["VDISP", "GND", "SCL_D", "SDA_D"]
 J4 = ["+3V3", "GND", "SPI_MOSI", "SPI_SCK", "DISP_CS", "DISP_DC", "DISP_RST", "DISP_BUSY"]
-J6 = ["GND", "VBUS", "SPI_MISO", "SPI_MOSI", "SPI_SCK", "SD_CS"]
-for ref, nets in (("J1", J1), ("J2", J2), ("J3", J3), ("J4", J4), ("J6", J6), ("J7", J7)):
+for ref, nets in (("J1", J1), ("J2", J2), ("J3", J3), ("J4", J4), ("J7", J7)):
     for i, net in enumerate(nets, 1):
         PINS[(ref, str(i))] = net
 PINS.update({
-    ("SW1", "1"): "UP", ("SW1", "2"): "LEFT", ("SW1", "3"): "DOWN",
-    ("SW1", "4"): "GND", ("SW1", "5"): "RIGHT", ("SW1", "6"): "ENTER",
     ("J5", "1"): "SD_DAT2", ("J5", "2"): "SD_CS", ("J5", "3"): "SPI_MOSI", ("J5", "4"): "+3V3",
     ("J5", "5"): "SPI_SCK", ("J5", "6"): "GND", ("J5", "7"): "SPI_MISO", ("J5", "8"): "SD_DAT1",
     ("J5", "9"): NC, ("J5", "10"): "GND", ("J5", "11"): "GND", ("J5", "12"): "GND", ("J5", "13"): "GND",
@@ -46,8 +43,8 @@ PINS.update({
 
 # Two-pin parts, either way round: ref -> {net, net}.
 PAIRS = {
-    "SW2": {"UP", "GND"}, "SW3": {"DOWN", "GND"}, "SW4": {"LEFT", "GND"},
-    "SW5": {"RIGHT", "GND"}, "SW6": {"ENTER", "GND"},
+    "SW1": {"UP", "GND"}, "SW2": {"DOWN", "GND"}, "SW3": {"LEFT", "GND"},
+    "SW4": {"RIGHT", "GND"}, "SW5": {"ENTER", "GND"},
     "SW7": {"KEY1", "GND"}, "SW8": {"KEY2", "GND"}, "SW9": {"KEY3", "GND"},
     "R1": {"EN", "+3V3"}, "C1": {"EN", "GND"},
     "R2": {"SDA", "+3V3"}, "R3": {"SCL", "+3V3"},
@@ -60,16 +57,18 @@ PAIRS = {
 NO_PINS = {"H1", "H2", "H3", "H4"}
 
 # ref pattern -> footprint. J1/J2 use the pin *header* footprint: KiCad's PinSocket_2x08
-# mirrors the columns (see connections.md).
+# mirrors the columns (see connections.md). The switches have one footprint per board:
+# the TS-1187A in hardware/carrier/ and the TS-1102S in hardware/carrier-6x6/.
 HDR = "Connector_PinHeader_2.54mm:PinHeader_"
 SKT = "Connector_PinSocket_2.54mm:PinSocket_"
 FOOTPRINTS = {
     r"J[12]": HDR + "2x08_P2.54mm_Vertical", r"J[37]": SKT + "1x04_P2.54mm_Vertical",
     r"J4": SKT + "1x08_P2.54mm_Vertical", r"J5": "carrier:TF-SMD_TF-01A",
-    r"J6": SKT + "1x06_P2.54mm_Vertical", r"JP3": HDR + "1x03_P2.54mm_Vertical",
+    r"JP3": HDR + "1x03_P2.54mm_Vertical",
     r"R\d+": "Resistor_SMD:R_0805_2012Metric", r"C\d+": "Capacitor_SMD:C_0805_2012Metric",
-    r"Q\d": "Package_TO_SOT_SMD:SOT-23", r"SW1": "carrier:KEY-SMD_K1-1506SN-01",
-    r"SW\d": "Button_Switch_THT:SW_PUSH_6mm", r"H\d": "MountingHole:MountingHole_3.2mm_M3",
+    r"Q\d": "Package_TO_SOT_SMD:SOT-23",
+    r"SW\d": ("Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "carrier:SW_Push_1P1T_XKB_TS-1102S"),
+    r"H\d": "MountingHole:MountingHole_3.2mm_M3",
 }
 
 
@@ -97,8 +96,9 @@ def check(pins, fps=None):
     errors = []
     for ref, fp in sorted((fps or {}).items()):
         want = next((v for k, v in FOOTPRINTS.items() if re.fullmatch(k, ref)), None)
-        if want and fp != want:
-            errors.append(f"{ref}: footprint {fp or 'none'}, expected {want}")
+        allowed = want if isinstance(want, tuple) else (want,)
+        if want and fp not in allowed:
+            errors.append(f"{ref}: footprint {fp or 'none'}, expected {' or '.join(allowed)}")
     refs = {ref for ref, _ in pins}
     for (ref, pin), want in sorted(PINS.items()):
         got = pins.get((ref, pin), "MISSING")

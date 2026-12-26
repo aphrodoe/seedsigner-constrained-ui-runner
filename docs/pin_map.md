@@ -18,7 +18,7 @@ on the headers.
 | DOWN | 5 | | I2C SCL | 9 |
 | LEFT | 6 | | SPI SCK | 36 |
 | RIGHT | 7 | | SPI MOSI | 35 |
-| ENTER (joystick press) | 10 | | SPI MISO | 37 |
+| ENTER (d-pad centre) | 10 | | SPI MISO | 37 |
 | KEY1 (back) | 1 | | MicroSD CS | 34 |
 | KEY2 (back) | 2 | | Display CS | 38 |
 | KEY3 (not used yet) | 3 | | Display DC | 39 |
@@ -43,10 +43,13 @@ The same pins by header position, USB-C at the bottom, viewed from the top:
 So the left header carries the buttons and I2C, and the right header carries the SPI
 bus. Each group's traces leave the module on its own side.
 
-**Buttons, built either way.** The carrier has a footprint for a 5-way navigation
-switch (UP/DOWN/LEFT/RIGHT/ENTER; HRO K1-1506SN-01, SMD 10×10 mm), like the joystick
-on SeedSigner's LCD HAT. It also has five 6×6 mm through-hole tactile footprints wired in parallel to the same five nets, so a
-builder fits whichever they have. KEY1–3 are always 6×6 tactiles. Each switch
+**Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a d-pad of five SMD tactiles: ENTER in the
+centre and the four directions around it, 10 mm apart. Two switches are under test, one
+per board: the 5.1 mm XKB TS-1187A (a JLCPCB Basic part) in `hardware/carrier/` and the
+6×6 mm XKB TS-1102S (an Extended part) in `hardware/carrier-6x6/`. The GPIOs are the same
+on both. SeedSigner's LCD HAT uses a 5-way joystick instead. Under an enclosure's button
+topper, the joystick often registers a direction along with a centre press, and separate
+buttons avoid that. KEY1–3 use the same switch as the d-pad on each board. Each switch
 connects its GPIO to GND, and the firmware turns on the pull-ups, so there are no
 resistors.
 
@@ -128,9 +131,6 @@ the S2 boots and while the SD card is in use.
 - A TF-01A push-push socket on the shared SPI bus, at 3.3 V.
 - 10 kΩ pull-ups on CS, MOSI, MISO and the unused DAT1/DAT2.
 - 100 nF + 10 µF decoupling.
-- An optional 1×6 header (GND VCC MISO MOSI SCK CS) for the plug-in SD module. Its
-  VCC is 5 V: the common module has its own 3.3 V regulator. Fit the socket or the
-  module, not both, because they share CS and MISO.
 
 **EN (reset) filter.** A 10 kΩ pull-up to 3V3 and 1 µF to GND on the S2 Mini's EN
 pin, against spurious resets reported on some S2 Mini clones. The S2 Mini's RST button
@@ -141,5 +141,6 @@ regulator.
 
 ## To check before ordering
 
-- The K1-1506SN-01 and TF-01A footprints, on a 1:1 print against the real parts.
+- The TF-01A footprint, and the TS-1102S footprint for the 6×6 board, on a 1:1 print
+  against the real parts.
 - Which way round the S2 Mini sits on J1/J2, on the same print.

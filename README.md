@@ -7,11 +7,11 @@ or a bare ESP32. PSBTs move over a MicroSD card instead of a camera.
 <table>
 <tr>
 <td width="58%"><img src="docs/esp32_s3_lcd_20x4.jpg" alt="SeedSigner's home menu (Scan, Seeds, Tools) on a blue 20×4 character LCD, driven by an ESP32-S3"></td>
-<td width="42%"><img src="docs/esp32_s3_oled_128x32.jpg" alt="The same home menu on a 0.91-inch 128×32 OLED, wired to an ESP32-S3 devkit"></td>
+<td width="42%"><img src="docs/esp32_s2_signed.jpg" alt="Signed PSBT saved to SD Card, on a 0.91-inch 128×32 OLED held between two fingers"></td>
 </tr>
 <tr>
 <td align="center"><sub>20×4 character LCD, ESP32-S3</sub></td>
-<td align="center"><sub>0.91″ 128×32 OLED, ESP32-S3</sub></td>
+<td align="center"><sub>0.91″ 128×32 OLED, ESP32-S2 Mini, after signing a transaction</sub></td>
 </tr>
 </table>
 
@@ -140,18 +140,43 @@ python3 tools/dual_runner.py
 ## The carrier board (in progress)
 
 The next step is a circuit board anyone can build. The ESP32-S2 Mini, a display and a
-MicroSD card plug into sockets. A 5-way joystick and three keys are soldered on, or
-eight ordinary buttons if you'd rather avoid SMD.
+MicroSD card plug into sockets. Eight buttons are soldered on: a five-button d-pad and
+three keys. JLCPCB can fit every surface-mount part, buttons included, which leaves only
+the headers to solder by hand.
+
+<table>
+<tr>
+<td width="50%"><img src="hardware/carrier-6x6/renders/4b-complete-device-angle.jpg" alt="3D render of the carrier with an S2 Mini, an OLED showing the home menu, a MicroSD card and eight buttons"></td>
+<td width="50%"><img src="hardware/carrier-6x6/renders/1b-bare-board-back.jpg" alt="3D render of the back of the board: a drawing of a digital watch, a quote and a QR code to this repo"></td>
+</tr>
+<tr>
+<td align="center"><sub>The complete device (3D render)</sub></td>
+<td align="center"><sub>The back of the board (3D render)</sub></td>
+</tr>
+</table>
+
+The layout is done and checked, but no board has been made yet. There are two versions, with
+different buttons: 5.1 mm in [`hardware/carrier/`](hardware/carrier/) and 6 mm in
+[`hardware/carrier-6x6/`](hardware/carrier-6x6/).
 
 - [Pin map](docs/pin_map.md): every GPIO, the header layout and the circuit.
 - [Bill of materials](docs/bom.md): parts, Indian and international sources, about
-  **₹1,170 (~$12) per device**.
-- [Schematic](hardware/carrier/): a KiCad 10 project, with every connection listed in
+  **₹1,080–1,100 (~$11.50–11.70) per device**.
+- [KiCad 10 project](hardware/carrier/), with every connection listed in
   [`connections.md`](hardware/carrier/connections.md) and a script that checks the
-  schematic against it. Layout: next.
+  schematic against it. Each version has its files for JLCPCB in `fab/`.
 
-Later: an all-in-one board, a 3D-printed case, and audio-only navigation for blind
-users.
+## What's next
+
+- **Carrier board:** build the first ones and sign a transaction on them.
+- **Compact board:** a smaller second board with parts on both sides, and a 3D-printed case
+  to go with it.
+- **More chips:** ESP32-P4 support is being contributed in
+  [#24](https://github.com/aphrodoe/seedsigner-constrained-ui-runner/pull/24) and
+  [#25](https://github.com/aphrodoe/seedsigner-constrained-ui-runner/pull/25).
+- **PSBTs over MicroSD in SeedSigner itself:** propose the loading and saving here to the main
+  project.
+- **Audio-only navigation**, for blind users.
 
 ## Documentation
 
@@ -168,7 +193,7 @@ users.
 ## Tests
 
 ```bash
-python3 -m pytest tests/                           # 922 tests, a few seconds
+python3 -m pytest tests/                           # 999 tests, a few seconds
 python3 -m pytest tests/ --update-golden           # after an intentional layout change
 ```
 

@@ -3,9 +3,10 @@
 Every connection on the S2 Mini carrier, for drawing and checking the schematic. Pin
 assignments come from [`pin_map.md`](../../docs/pin_map.md) and parts from
 [`bom.md`](../../docs/bom.md). Symbol and footprint names are KiCad 10's standard
-libraries, except the `carrier:` parts. Those are in `lib/`, fetched from LCSC with
-easyeda2kicad and checked against the datasheet drawings. The project's library tables
-load them automatically.
+libraries, except the `carrier:` parts. Those are in `lib/`. The TF-01A was fetched from
+LCSC with easyeda2kicad and checked against the datasheet drawing. The TS-1102S footprint,
+used in `hardware/carrier-6x6/`, is drawn from XKB's land pattern. The project's library
+tables load them automatically.
 
 Use **net labels** with the names below rather than long wires: `UP`, `SDA` and so on.
 Two pins with the same label are connected.
@@ -75,19 +76,19 @@ there are no resistors.
 
 | Ref | Symbol | Footprint | Connections |
 |---|---|---|---|
-| SW1 | `carrier:K1-1506SN-01` | `carrier:KEY-SMD_K1-1506SN-01` | 1 (A) → `UP`, 2 (B) → `LEFT`, 3 (C) → `DOWN`, 5 (D) → `RIGHT`, 6 (centre) → `ENTER`, 4 (common) → `GND` |
-| SW2 | `Switch:SW_Push` | `Button_Switch_THT:SW_PUSH_6mm` | `UP` – `GND` (alternative to SW1) |
-| SW3 | same | same | `DOWN` – `GND` (alternative) |
-| SW4 | same | same | `LEFT` – `GND` (alternative) |
-| SW5 | same | same | `RIGHT` – `GND` (alternative) |
-| SW6 | same | same | `ENTER` – `GND` (alternative) |
+| SW1 | `Switch:SW_Push` | `Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A` in this folder, `carrier:SW_Push_1P1T_XKB_TS-1102S` in `hardware/carrier-6x6/` | `UP` – `GND` |
+| SW2 | same | same | `DOWN` – `GND` |
+| SW3 | same | same | `LEFT` – `GND` |
+| SW4 | same | same | `RIGHT` – `GND` |
+| SW5 | same | same | `ENTER` – `GND` |
 | SW7 | same | same | `KEY1` – `GND` |
 | SW8 | same | same | `KEY2` – `GND` |
 | SW9 | same | same | `KEY3` – `GND` |
 
-The K1-1506SN-01 pinout is on its datasheet drawing (LCSC C145910). The pad layout is
-the `carrier:KEY-SMD_K1-1506SN-01` footprint; check it on a 1:1 print with the real
-switch before ordering.
+SW1–SW5 form a d-pad: ENTER in the centre and the four directions around it, 10 mm
+apart. Two boards are kept until a test run picks a switch. This folder's board uses the
+5.1 mm XKB TS-1187A. The board in `hardware/carrier-6x6/` uses the 6×6 mm XKB TS-1102S
+and has the same connections.
 
 ## EN filter
 
@@ -170,17 +171,10 @@ LCSC C91145: push-push, 9 pads at 1.10 mm pitch, 4 shell pads, 2 locating holes)
 | CD (9) | no connect | card-detect switch, unused |
 | GND (10–13), the shell | `GND` | |
 
-The optional plug-in SD module, J6, is a `Connector_Generic:Conn_01x06` with
-footprint `PinSocket_1x06_P2.54mm_Vertical`:
-- Pin 1: `GND`.
-- Pin 2: `VBUS`. The common module has its own 1117 3.3 V regulator and needs 5 V;
-  its level shifter drives MISO at 3.3 V.
-- Pin 3: `SPI_MISO`.
-- Pin 4: `SPI_MOSI`.
-- Pin 5: `SPI_SCK`.
-- Pin 6: `SD_CS`.
-
-Fit **either** the socket (J5) **or** the module (J6), not both: they share CS and MISO.
+There's no header for a plug-in SD module. An earlier draft had one (J6). It went once
+JLCPCB fits J5 on assembled boards: its MOSI and SCK pins are in the opposite order
+from J5's, so carrying both through the SD corner cost several vias and a sliced ground
+pour.
 
 ## Mounting
 
