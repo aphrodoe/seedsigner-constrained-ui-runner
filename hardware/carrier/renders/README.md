@@ -23,7 +23,8 @@ The complete device adds the S2 Mini, a 0.96" OLED in J3, a jumper cap on JP3 in
 position, and a microSD card in J5. These four are simplified stand-in models, built from
 LOLIN's S2 Mini v1.0.0 drawings and typical 0.96" OLED module dimensions. The text on the
 OLED is illustrative. The tactile switches are a simple stand-in too, drawn from XKB's
-TS-1187A drawing, because KiCad's library has no 3D model for that part.
+TS-1102S drawing, because KiCad's library has no 3D model for that part.
 
-Pictures 1a to 1c show the current board. The later ones are from before the labels were enlarged,
-and the 3D models they use aren't in the repo.
+Pictures 1a to 2b show the current board. The later ones are from before the labels were enlarged,
+and the 3D models they use aren't in the repo. The switches in 2a and 2b are KiCad's model of a
+similar 6 mm switch, the TL3301.

@@ -6378,7 +6378,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 167.64 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -6411,7 +6411,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 172.72 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -8631,7 +8631,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 137.16 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -8664,7 +8664,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 142.24 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -8879,7 +8879,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 137.16 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -8912,7 +8912,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 142.24 67.31 0)
 			(hide yes)
 			(show_name no)
@@ -9440,7 +9440,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 157.48 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -9473,7 +9473,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 162.56 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -9626,7 +9626,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 147.32 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -9659,7 +9659,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 152.4 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -9876,7 +9876,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 187.96 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -9909,7 +9909,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 193.04 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -10146,7 +10146,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 177.8 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -10179,7 +10179,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 182.88 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -10239,7 +10239,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
+		(property "Footprint" "carrier:SW_Push_1P1T_XKB_TS-1102S"
 			(at 137.16 85.09 0)
 			(hide yes)
 			(show_name no)
@@ -10272,7 +10272,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C318884"
+		(property "LCSC Part" "C480269"
 			(at 142.24 85.09 0)
 			(hide yes)
 			(show_name no)

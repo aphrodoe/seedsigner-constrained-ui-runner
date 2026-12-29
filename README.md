@@ -146,8 +146,8 @@ the headers to solder by hand.
 
 <table>
 <tr>
-<td width="50%"><img src="hardware/carrier-6x6/renders/4b-complete-device-angle.jpg" alt="3D render of the carrier with an S2 Mini, an OLED showing the home menu, a MicroSD card and eight buttons"></td>
-<td width="50%"><img src="hardware/carrier-6x6/renders/1b-bare-board-back.jpg" alt="3D render of the back of the board: a drawing of a digital watch, a quote and a QR code to this repo"></td>
+<td width="50%"><img src="hardware/carrier/renders/4b-complete-device-angle.jpg" alt="3D render of the carrier with an S2 Mini, an OLED showing the home menu, a MicroSD card and eight buttons"></td>
+<td width="50%"><img src="hardware/carrier/renders/1b-bare-board-back.jpg" alt="3D render of the back of the board: a drawing of a digital watch, a quote and a QR code to this repo"></td>
 </tr>
 <tr>
 <td align="center"><sub>The complete device (3D render)</sub></td>
@@ -155,16 +155,14 @@ the headers to solder by hand.
 </tr>
 </table>
 
-The layout is done and checked, but no board has been made yet. There are two versions, with
-different buttons: 5.1 mm in [`hardware/carrier/`](hardware/carrier/) and 6 mm in
-[`hardware/carrier-6x6/`](hardware/carrier-6x6/).
+The layout is done and checked, but no board has been made yet.
 
 - [Pin map](docs/pin_map.md): every GPIO, the header layout and the circuit.
 - [Bill of materials](docs/bom.md): parts, Indian and international sources, about
-  **₹1,080–1,100 (~$11.50–11.70) per device**.
+  **₹1,100 (~$11.70) per device**.
 - [KiCad 10 project](hardware/carrier/), with every connection listed in
   [`connections.md`](hardware/carrier/connections.md) and a script that checks the
-  schematic against it. Each version has its files for JLCPCB in `fab/`.
+  schematic against it. The files for JLCPCB are in `fab/`.
 
 ## What's next
 

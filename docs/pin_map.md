@@ -44,12 +44,10 @@ So the left header carries the buttons and I2C, and the right header carries the
 bus. Each group's traces leave the module on its own side.
 
 **Buttons.** UP/DOWN/LEFT/RIGHT/ENTER are a d-pad of five SMD tactiles: ENTER in the
-centre and the four directions around it, 10 mm apart. Two switches are under test, one
-per board: the 5.1 mm XKB TS-1187A (a JLCPCB Basic part) in `hardware/carrier/` and the
-6×6 mm XKB TS-1102S (an Extended part) in `hardware/carrier-6x6/`. The GPIOs are the same
-on both. SeedSigner's LCD HAT uses a 5-way joystick instead. Under an enclosure's button
+centre and the four directions around it, 10 mm apart. They are 6×6 mm XKB
+TS-1102S switches, fitted by JLCPCB. SeedSigner's LCD HAT uses a 5-way joystick instead. Under an enclosure's button
 topper, the joystick often registers a direction along with a centre press, and separate
-buttons avoid that. KEY1–3 use the same switch as the d-pad on each board. Each switch
+buttons avoid that. KEY1–3 use the same switch as the d-pad. Each switch
 connects its GPIO to GND, and the firmware turns on the pull-ups, so there are no
 resistors.
 
@@ -141,6 +139,5 @@ regulator.
 
 ## To check before ordering
 
-- The TF-01A footprint, and the TS-1102S footprint for the 6×6 board, on a 1:1 print
-  against the real parts.
+- The TF-01A and TS-1102S footprints, against the makers' drawings or the real parts.
 - Which way round the S2 Mini sits on J1/J2, on the same print.
