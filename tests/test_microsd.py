@@ -83,6 +83,14 @@ def test_read_mounts_read_only_and_never_fscks(sd):
     assert sd.names(["sudo", "fsck.fat"]) == []
 
 
+def test_a_file_over_the_limit_is_not_read(sd):
+    open(os.path.join(sd.card, "tx.psbt"), "wb").write(b"12345")
+    assert MicroSDManager.read_file("tx.psbt", max_bytes=5) == b"12345"
+    with pytest.raises(ValueError):
+        MicroSDManager.read_file("tx.psbt", max_bytes=4)
+    assert not MicroSDManager.is_mounted()
+
+
 # --- writing is the one read-write mount ---------------------------------------
 
 def test_write_mounts_read_write_after_repair(sd):

@@ -73,8 +73,20 @@ def sd(monkeypatch):
     monkeypatch.setitem(sys.modules, "machine", types.SimpleNamespace(SDCard=SDCard))
     monkeypatch.setitem(sys.modules, "vfs", types.SimpleNamespace(mount=mount, umount=umount))
     monkeypatch.setattr(os, "uname", lambda: types.SimpleNamespace(machine="Board with ESP32-S2FN4R2"))
-    monkeypatch.setattr(os, "ilistdir", lambda path: [
-        (n, 0x4000 if v is None else 0x8000, 0, 0) for n, v in card.files.items()], raising=False)
+    class Entries:
+        """Like MicroPython's: raises on a name that isn't UTF-8, then carries on."""
+        def __init__(self): self.left = list(card.files.items())
+        def __iter__(self): return self
+        def __next__(self):
+            if not self.left: raise StopIteration
+            name, data = self.left.pop(0)
+            if name == "DAMAGED": raise UnicodeError
+            return (name, 0x4000 if data is None else 0x8000, 0, 0)
+
+    monkeypatch.setattr(os, "ilistdir", lambda path: Entries(), raising=False)
+    real_stat = os.stat
+    monkeypatch.setattr(os, "stat", lambda p, *a, **k: (0,) * 6 + (len(card.files[p[4:]]),)
+                        if str(p).startswith("/sd/") else real_stat(p, *a, **k))
     monkeypatch.setattr(os, "rename", rename)
     monkeypatch.setattr(builtins, "open", fake_open)
     clock = [0]
@@ -97,6 +109,19 @@ def test_read_is_read_only(sd):
     sd._card_.files = {"a.psbt": b"psbt\xff"}
     assert sd.MicroSDManager.read_file("a.psbt") == b"psbt\xff"
     assert sd._card_.mounts == ["ro"] and sd._card_.mounted is None
+
+
+def test_a_damaged_name_does_not_hide_the_other_files(sd):
+    sd._card_.files = {"a.psbt": b"", "DAMAGED": b"", "b.psbt": b""}
+    assert sd.MicroSDManager.list_files() == ["a.psbt", "b.psbt"]
+
+
+def test_a_file_over_the_limit_is_not_read(sd):
+    sd._card_.files = {"a.psbt": b"12345"}
+    assert sd.MicroSDManager.read_file("a.psbt", max_bytes=5) == b"12345"
+    with pytest.raises(ValueError):
+        sd.MicroSDManager.read_file("a.psbt", max_bytes=4)
+    assert sd._card_.mounted is None
 
 
 def test_unmounted_even_when_read_fails(sd):

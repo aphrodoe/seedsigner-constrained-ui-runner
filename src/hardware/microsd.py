@@ -104,9 +104,13 @@ class MicroSDManager:
         return sorted(valid_files)
         
     @classmethod
-    def read_file(cls, filename):
+    def read_file(cls, filename, max_bytes=None):
+        """Raises ValueError, without reading it, for a file over max_bytes."""
+        path = os.path.join(cls.MOUNT_POINT, filename)
         with cls._mounted():
-            with open(os.path.join(cls.MOUNT_POINT, filename), "rb") as f:
+            if max_bytes is not None and os.path.getsize(path) > max_bytes:
+                raise ValueError("File too large")
+            with open(path, "rb") as f:
                 return f.read()
             
     @classmethod
