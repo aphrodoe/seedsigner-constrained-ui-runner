@@ -84,6 +84,17 @@ def test_every_character_matches_the_pi(driver, line):
     assert display.px == pi_pixels(lines, 128, 32)
 
 
+@pytest.mark.parametrize("icon", "▦⚿⚒⚙✓✗⚠⌨✎")
+def test_icons_line_up_with_the_letters(driver, icon):
+    def middle(text):
+        display = FrameBuffer(None, 128, 32)
+        driver(display, width=128, height=32).write_lines(["", text, ""])
+        lit = [y for y, row in enumerate(display.px) if any(row)]
+        assert 10 <= lit[0] and lit[-1] < 20, "runs into the next line"
+        return (lit[0] + lit[-1]) / 2
+    assert abs(middle(icon) - middle("S")) <= 1
+
+
 def test_the_font_file_is_up_to_date():
     sys.path.insert(0, str(ROOT / "tools"))
     try:

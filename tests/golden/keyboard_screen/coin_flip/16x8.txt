@@ -1,4 +1,4 @@
-[<] Coin Flip 1/
+< Coin Flip 1/99
 [1]             
                 
                 

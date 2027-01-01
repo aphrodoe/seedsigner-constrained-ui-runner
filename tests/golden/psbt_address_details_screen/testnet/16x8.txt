@@ -1,4 +1,4 @@
-[<] Verify Send 
+< Verify Send Ad
 Amount: 841,234 
      tSats      
  tb1q w508 d6qe 

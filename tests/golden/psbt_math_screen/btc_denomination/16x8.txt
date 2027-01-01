@@ -1,4 +1,4 @@
-[<] Transaction 
+< Transaction Ma
 inputs          
       0.05000000
 recipients      

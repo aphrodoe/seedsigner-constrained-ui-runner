@@ -1,4 +1,4 @@
-[<] Confirm Addr
+< Confirm Addres
   ⎇ derivation  
       path      
 m/84h/0h/0h/0/0 

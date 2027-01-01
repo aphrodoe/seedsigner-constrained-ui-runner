@@ -1,4 +1,4 @@
-[<] Transaction 
+< Transaction Ma
 inputs   500,000
 fee       -1,800
 ----------------

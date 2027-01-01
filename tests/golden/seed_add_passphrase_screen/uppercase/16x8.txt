@@ -1,4 +1,4 @@
-[<] BIP-39 Passp
+< BIP-39 Passphr
 [A]             
 [A]  B   C   D  
  E   F   G   H  

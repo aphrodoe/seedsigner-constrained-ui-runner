@@ -163,7 +163,9 @@ class TextHelpersMixin:
                     title = f"{icon_map[icon]}{title}"
             
             if self.tier >= 2 and top_nav.get("show_back_button", False):
-                title = f"[<] {title}"
+                # The short marker when the full one would push the title off the row.
+                fits = len(title) + 4 + len(suffix) <= self.cols
+                title = f"[<] {title}" if fits else f"< {title}"
             
             
         avail = self.cols - len(suffix)

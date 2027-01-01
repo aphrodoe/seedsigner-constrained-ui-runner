@@ -1,4 +1,4 @@
-[<] Verify Send 
+< Verify Send Ad
 Amount: 500,000 
       sats      
  3J98 t1Wp EZ73 
