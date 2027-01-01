@@ -24,7 +24,12 @@ from PIL import Image, ImageDraw, ImageFont
 # the OLED and E-Paper drivers share the exact same artwork.
 
 def _create_bitmap(pattern: list[str]) -> Image.Image:
-    """Create an 8x8 monochrome PIL Image from a text pattern."""
+    """Create an 8x8 monochrome PIL Image from a text pattern, centred vertically."""
+    while not pattern[-1].strip():
+        pattern = pattern[:-1]
+    while not pattern[0].strip():
+        pattern = pattern[1:]
+    pattern = [""] * ((9 - len(pattern)) // 2) + pattern
     img = Image.new("1", (8, 8))
     draw = ImageDraw.Draw(img)
     for y, row in enumerate(pattern):
@@ -33,7 +38,7 @@ def _create_bitmap(pattern: list[str]) -> Image.Image:
                 draw.point((x, y), fill="white")
     return img
 
-ICON_WIDTH = 8  # Each icon bitmap is 8px wide
+ICON_WIDTH = 8  # Each icon bitmap is 8px wide, and 8px tall
 
 ICONS = {
     "▦": _create_bitmap([" ###### ", " #    # ", " # ## # ", " # ## # ", " #    # ", " ###### ", "        ", "        "]),
@@ -146,7 +151,8 @@ def _draw_chars(draw: ImageDraw.Draw, image: Image.Image, text: str,
             if fill == 0:
                 from PIL import ImageOps
                 icon = ImageOps.invert(icon.convert("L")).convert("1")
-            image.paste(icon, (x, y))
+            # Stand it on the baseline, like the letters.
+            image.paste(icon, (x, y + font.getmetrics()[0] - icon.height))
             x += ICON_WIDTH
         else:
             draw.text((x, y), char, font=font, fill=fill)

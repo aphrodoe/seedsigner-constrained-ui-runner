@@ -1,4 +1,4 @@
-[<] Seed Words: 
+< Seed Words: 1/
                 
   1. vault      
   2. ridge      

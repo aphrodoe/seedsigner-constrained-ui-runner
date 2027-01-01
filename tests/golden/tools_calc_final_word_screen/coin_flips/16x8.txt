@@ -1,4 +1,4 @@
-[<] Final Word C
+< Final Word Cal
   Your input:   
    "0010101"    
   0010101----   

@@ -1,4 +1,4 @@
-[<] Donaudampfsc
+< Donaudampfschi
 > Language      
   Persistent s..
   Camera rotat..

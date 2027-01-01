@@ -1,4 +1,4 @@
-[<] Derivation P
+< Derivation Pat
 m/[/]           
                 
 [/]  1   2   3  

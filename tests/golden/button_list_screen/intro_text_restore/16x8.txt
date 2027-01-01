@@ -1,4 +1,4 @@
-[<] Export Walle
+< Export Wallet 
  Choose how to  
   export this   
 wallet's public 

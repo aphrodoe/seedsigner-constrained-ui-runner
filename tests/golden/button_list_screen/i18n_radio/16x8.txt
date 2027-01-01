@@ -1,4 +1,4 @@
-[<] Display dens
+< Display densit
 > ( ) Compact   
   (●) Medium    
   ( ) Static    

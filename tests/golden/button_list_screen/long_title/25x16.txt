@@ -1,4 +1,4 @@
-[<] Donaudampfschifffahrt
+< Donaudampfschifffahrtsg
        [ Language ]      
    Persistent settings   
      Camera rotation     

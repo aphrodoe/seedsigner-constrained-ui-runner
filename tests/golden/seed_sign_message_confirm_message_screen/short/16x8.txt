@@ -1,4 +1,4 @@
-[<] Review Messa
+< Review Message
 I attest that I 
 control the     
 bitcoin address 

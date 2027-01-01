@@ -1,4 +1,4 @@
-[<] Verify Send 
+< Verify Send Ad
 Amount: 841,234 
      tSats      
  bcrt 1qw5 08d6 

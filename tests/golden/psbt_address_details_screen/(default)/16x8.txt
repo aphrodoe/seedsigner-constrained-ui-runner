@@ -1,4 +1,4 @@
-[<] Verify Send 
+< Verify Send Ad
     Amount:     
  0.00841234 btc 
  bc1q ar0s rrr7 

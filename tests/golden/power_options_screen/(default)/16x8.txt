@@ -1,4 +1,4 @@
-[<] Reset / Powe
+< Reset / Power 
 > Restart       
   Power off     
                 

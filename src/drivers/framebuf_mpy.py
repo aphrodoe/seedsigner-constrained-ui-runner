@@ -22,7 +22,7 @@ class MicroPythonFramebufRenderer:
         for char in text:
             if char in font.ICONS:
                 icon = framebuf.FrameBuffer(bytearray(font.ICONS[char]), 8, 8, framebuf.MONO_HLSB)
-                self.display.blit(icon, x, y)
+                self.display.blit(icon, x, y + font.LINE_HEIGHT - 8)  # on the baseline
                 x += 8
                 continue
             code = ord(char)

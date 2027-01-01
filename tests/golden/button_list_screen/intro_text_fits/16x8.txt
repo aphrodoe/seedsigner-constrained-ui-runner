@@ -1,4 +1,4 @@
-[<] Export Walle
+< Export Wallet 
  Pick an export 
     format.     
 > QR code       

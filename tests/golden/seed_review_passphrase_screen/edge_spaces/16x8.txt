@@ -1,4 +1,4 @@
-[<] Verify Passp
+< Verify Passphr
 "·secret··phrase
        ·"       
    @ changes    

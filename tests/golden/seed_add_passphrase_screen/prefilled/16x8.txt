@@ -1,4 +1,4 @@
-[<] BIP-39 Passp
+< BIP-39 Passphr
 satoshi[a]      
 [a]  b   c   d  
  e   f   g   h  
