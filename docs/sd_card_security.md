@@ -82,12 +82,24 @@ What limits this now: the card is mounted read-only except while a file is saved
 
 ## Development builds and USB
 
-Today's firmware is a development build: it keeps MicroPython's console open over USB, for testing and for choosing the display. That also gives a connected computer access to the device's memory, including a loaded seed. MicroPython can be built without the console, and release builds will be. With a development build, use test seeds, or power the device from a charger or a battery.
+A development build keeps MicroPython's console open over USB, for testing and for choosing the display. That also gives a connected computer access to the device's memory, including a loaded seed. With a development build, use test seeds, or power the device from a charger or a battery.
+
+The [release build](constrained_build_guide.md#release-firmware) for the S2 Mini closes that:
+
+- There is no USB device. The port only supplies power.
+- There is no serial console, and a crash prints nothing. It restarts the board, which clears the seeds in memory.
+- Files on the board's own storage are ignored. A development build lets a computer put some there, and MicroPython would run them before the app.
+- There is no Wi-Fi code in it, as in the development build. The chip has Wi-Fi hardware, but no Bluetooth.
+
+Each release build is checked for these before it's finished. What it doesn't stop is someone replacing the firmware: hold **0**, tap **RST**, and the chip accepts a new one. Only the chip's Secure Boot could prevent that, and it's permanent.
+
+The release build hasn't run on a board yet.
 
 ## To do
 
 - [ ] Try the new checks on a Pi.
-- [ ] Report CVE-2026-6682 to MicroPython if it isn't already, or fix it in this build.
-- [ ] Build release firmware without the USB console. It needs another way to choose the display, which is set over USB today.
+- [x] Report CVE-2026-6682 to MicroPython: [micropython#20240](https://github.com/micropython/micropython/issues/20240).
+- [x] Build release firmware without the USB console, with the display chosen when it's built.
+- [ ] Try the release build on a board.
 
 The scripts and raw output are in [`research/microsd/security/`](../research/microsd/security/).

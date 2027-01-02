@@ -86,11 +86,12 @@ def test_typing_names_only_in_annotations(path):
 
 # From `help('modules')` on the v1.27 ESP32 build, plus our own packages.
 # gpiozero is imported only on the Pi branch of the bridge; ssd1306 is the
-# micropython-lib driver on the device branch.
+# micropython-lib driver on the device branch. seedsigner_release exists only in release
+# firmware (firmware/build.sh).
 MPY_MODULES = {
     "_thread", "binascii", "collections", "errno", "framebuf", "gc", "io", "json",
     "machine", "math", "micropython", "os", "re", "select", "struct", "sys", "time",
-    "typing", "vfs", "src", "seedsigner", "gpiozero", "ssd1306",
+    "typing", "vfs", "src", "seedsigner", "seedsigner_release", "gpiozero", "ssd1306",
 }
 DEVICE_FILES = sorted(
     [p for p in (SRC / "renderers").rglob("*.py")]
