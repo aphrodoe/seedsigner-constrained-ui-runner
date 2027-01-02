@@ -269,3 +269,19 @@ The display is chosen in `config.json`: in the root of the runner directory on t
 * **`i2c_address`** (ESP32 only): The I2C address of your display, if it isn't the usual one: `"0x3C"` for OLEDs, `"0x27"` for LCD backpacks. The Pi always uses those two, on I2C bus 1.
 
 Buttons need no setting: their pins are fixed for the Pi and for each ESP32 chip. On the Pi, the keyboard also works when SeedSigner is started from a terminal.
+
+### 3.2 Three-button mode
+SeedSigner can be used with just **up**, **down** and **OK**:
+
+```json
+{
+  "display": {"type": "oled_128x32"},
+  "input": {"buttons": 3}
+}
+```
+
+- **Hold OK** to go back. A short press selects.
+- **Hold up or down** to keep moving.
+- When typing, up and down move through the letters. For a seed word, the list of matching words opens by itself once 8 or fewer are left; going up from the first one returns to the letters.
+
+Wire the three buttons to the same pins as the d-pad's up, down and centre. Any other buttons are ignored.
