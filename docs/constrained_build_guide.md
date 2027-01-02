@@ -230,6 +230,21 @@ mpremote fs cp config.json :config.json
 
 Tap **RST** again, and SeedSigner starts. [Section 3](#3-configuration-configjson) lists the display types.
 
+### Release firmware
+The firmware above is for development: a computer on the USB port can talk to it. For real use, build the release version for the S2 Mini. It has no USB or serial console, so the display is chosen when it's built, with the same `config.json`:
+
+```bash
+echo '{"display": {"type": "oled_128x32"}}' > config.json
+seedsigner-constrained-ui-runner/firmware/build.sh SEEDSIGNER_S2_MINI RELEASE config.json
+```
+
+It ends up in `firmware/build/SEEDSIGNER_S2_MINI-RELEASE/`. Flash it as in 2.5. To change the display, or to go back to the development firmware, flash again.
+
+- The board doesn't show up on a computer any more. That's intended.
+- A `boot.py` or `config.json` on the board is ignored, so set everything up with the development firmware first.
+
+[What it protects, and what it doesn't](sd_card_security.md#development-builds-and-usb).
+
 ### 2.7 Trying it out
 Copy [`research/silicon/psbt_1in.psbt`](../research/silicon/psbt_1in.psbt) onto the card. It belongs to a public test seed, so **never use that seed for real funds**.
 

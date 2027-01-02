@@ -192,7 +192,7 @@ The layout is done and checked, but no board has been made yet.
 ## Tests
 
 ```bash
-python3 -m pytest tests/                           # 1009 tests, a few seconds
+python3 -m pytest tests/                           # 1016 tests, a few seconds
 python3 -m pytest tests/ --update-golden           # after an intentional layout change
 ```
 
