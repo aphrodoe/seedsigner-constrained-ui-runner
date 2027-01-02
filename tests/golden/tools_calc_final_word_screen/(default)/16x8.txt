@@ -1,4 +1,4 @@
-[<] Final Word C
+< Final Word Cal
   Your input:   
    "satoshi"    
   10111111011   

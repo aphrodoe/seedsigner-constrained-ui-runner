@@ -382,7 +382,7 @@ def test_init_reroutes_scan_and_signing_to_the_card(monkeypatch, has_display_dri
     monkeypatch.setattr(cts, "_initialized", False)
     monkeypatch.setattr(cts, "_renderer", None)
     monkeypatch.setattr(cts, "_hardware_input", None)
-    monkeypatch.setattr(cts, "HardwareInput", lambda: None)
+    monkeypatch.setattr(cts, "HardwareInput", lambda three: None)
     monkeypatch.setattr(cts, "DisplayManager", lambda path: types.SimpleNamespace(
         create_renderer=FakeRenderer, config={}))
     cts.init()
@@ -539,3 +539,106 @@ def test_s2_reads_key1_as_back(monkeypatch):
     monkeypatch.setattr(cts.time, "ticks_ms", lambda: 0, raising=False)
     monkeypatch.setattr(cts.time, "ticks_diff", lambda a, b: a - b, raising=False)
     assert cts.HardwareInput().read() == "KEY1"
+
+
+# ── Three-button mode ───────────────────────────────────────────────
+
+def three_button_events(*steps):
+    """Run (button, ms held) steps through ThreeButtons, polled every 10 ms."""
+    buttons, now, events = cts.ThreeButtons(), 0, []
+    for down, ms in steps:
+        for _ in range(ms // 10):
+            event = buttons.update(down, now, lambda a, b: a - b)
+            if event:
+                events.append(event)
+            now += 10
+    return events
+
+
+@pytest.mark.parametrize("steps, events", [
+    ([("ENTER", 100), (None, 100)], ["ENTER"]),
+    ([("ENTER", 2000), (None, 100)], ["KEY1"]),                                # back once, and no OK on release
+    ([("UP", 100), (None, 100), ("DOWN", 100), (None, 100)], ["UP", "DOWN"]),
+    ([("DOWN", 760), (None, 100)], ["DOWN"] * 4),                              # at 0, 500, 620 and 740 ms
+    ([("ENTER", 100), (None, 10), ("ENTER", 10), (None, 100)], ["ENTER"]),     # the contact bounces
+    ([("ENTER", 100), ("UP", 100), (None, 100)], ["UP"]),                      # sliding off OK isn't an OK
+])
+def test_three_buttons(steps, events):
+    assert three_button_events(*steps) == events
+
+
+@pytest.fixture
+def three(bridge):
+    bridge._hardware_input.three = cts.ThreeButtons()
+    return bridge
+
+
+def type_word(bridge, word):
+    """Enter a seed word with up, down and OK, the short way round. Returns the result."""
+    bridge.seed_mnemonic_entry_screen({"top_nav": {"title": "Seed Word #1", "show_back_button": True}})
+    state = bridge._current_state
+    for letter in word:
+        if getattr(state, "focus", "keyboard") == "suggestions":
+            break
+        for _ in range(30):
+            if state.alphabet[state.char_index] == letter:
+                break
+            press(bridge, "DOWN")
+        assert press(bridge, "ENTER") is None
+    assert state.focus == "suggestions", word
+    for _ in range(state.context["suggestions"].index(word)):
+        press(bridge, "DOWN")
+    return press(bridge, "ENTER")
+
+
+@pytest.mark.parametrize("word", ["abandon", "zoo", "act", "actor", "car", "cargo", "music", "wood"])
+def test_three_buttons_enter_seed_words(three, word):
+    assert type_word(three, word) == ("text_entered", -1, word)
+
+
+def test_three_buttons_can_leave_the_word_list_and_delete(three):
+    three.seed_mnemonic_entry_screen({"top_nav": {"title": "Seed Word #1"}, "initial_letters": ["z"]})
+    state = three._current_state
+    press(three, "DOWN")
+    assert state.alphabet[state.char_index] != "a"
+    while state.alphabet[state.char_index] != "o":
+        press(three, "DOWN")
+    press(three, "ENTER")
+    assert (state.entered_text, state.focus) == ("zo", "suggestions")
+    press(three, "UP")
+    assert state.focus == "keyboard"
+    while state.alphabet[state.char_index] != "[DEL]":
+        press(three, "DOWN")
+    press(three, "ENTER")
+    assert (state.entered_text, state.focus) == ("z", "keyboard")
+
+
+def test_three_buttons_reach_every_key_of_every_keyboard(three, monkeypatch):
+    display = FakeLineDriver()
+    display.rows, display.cols = 6, 21
+    monkeypatch.setattr(three, "_renderer", display)
+    for screen in ("seed_add_passphrase_screen", "keyboard_screen"):
+        getattr(three, screen)({"top_nav": {"title": "Input"}, "keys": list("123456")})
+        state, seen = three._current_state, set()
+        for _ in range(60):
+            chars = getattr(state, "keyboard_chars", None)
+            seen.add(chars[state.char_index])
+            press(three, "DOWN")
+        assert seen == set(chars)
+
+
+@pytest.mark.parametrize("text, on", [
+    ('{"input": {"buttons": 3}}', True), ('{"input": {"type": "gpio"}}', False), ("{}", False), ("not json", False),
+])
+def test_three_buttons_are_chosen_in_config_json(tmp_path, monkeypatch, text, on):
+    (tmp_path / "config.json").write_text(text)
+    monkeypatch.chdir(tmp_path)
+    assert cts._three_buttons() is on
+
+
+def test_five_buttons_still_type_as_before(bridge):
+    bridge.seed_mnemonic_entry_screen({"top_nav": {"title": "Seed Word #1"}})
+    press(bridge, "RIGHT")
+    assert bridge._current_state.alphabet[bridge._current_state.char_index] == "b"
+    press(bridge, "DOWN")
+    assert bridge._current_state.focus == "suggestions"

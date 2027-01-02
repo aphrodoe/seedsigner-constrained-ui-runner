@@ -60,8 +60,56 @@ def _chip(uname_machine):
     return "S3"
 
 
-class HardwareInput:
+class ThreeButtons:
+    """Turns up, down and OK into key events, from which button is down and the time.
+    OK counts when it's released; held, it is KEY1 (back) instead. Up and down count when
+    pressed, and repeat while held."""
+    HOLD_MS = 700
+    REPEAT_AFTER_MS = 500
+    REPEAT_MS = 120
+    BOUNCE_MS = 30
+
     def __init__(self):
+        self.down = None
+        self.since = 0
+        self.changed = None
+        self.next_repeat = 0
+        self.held = False
+
+    def update(self, down, now, diff):
+        """`down` is "UP", "DOWN", "ENTER" or None; `diff(a, b)` is a - b in ms."""
+        if down != self.down:
+            if self.changed is not None and diff(now, self.changed) < self.BOUNCE_MS:
+                return None
+            released, held = self.down, self.held
+            self.down, self.since, self.changed, self.held = down, now, now, False
+            self.next_repeat = self.REPEAT_AFTER_MS
+            if down in ("UP", "DOWN"):
+                return down
+            return "ENTER" if released == "ENTER" and down is None and not held else None
+        elapsed = diff(now, self.since)
+        if down == "ENTER" and not self.held and elapsed >= self.HOLD_MS:
+            self.held = True
+            return "KEY1"
+        if down in ("UP", "DOWN") and elapsed >= self.next_repeat:
+            self.next_repeat = elapsed + self.REPEAT_MS
+            return down
+        return None
+
+
+def _three_buttons():
+    """True if config.json has "input": {"buttons": 3}."""
+    import json
+    try:
+        with open("config.json") as f:
+            return json.load(f).get("input", {}).get("buttons") == 3
+    except (OSError, ValueError):
+        return False
+
+
+class HardwareInput:
+    def __init__(self, three_buttons=False):
+        self.three = ThreeButtons() if three_buttons else None
         self.last_pressed = None
         self.last_press_time = 0
         
@@ -95,7 +143,23 @@ class HardwareInput:
                 print(f"WARNING: gpiozero failed to init: {e}. Running without physical buttons.")
                 self.buttons = None
 
+    def _read_three(self):
+        if IS_MICROPYTHON:
+            pressed = [key for key, pin in self.pins if pin.value() == 0]
+            now, diff = time.ticks_ms(), time.ticks_diff
+        else:
+            self.event_queue = []  # the callbacks see presses, not holds
+            pressed = [key for key, btn in self.buttons.items() if btn.is_pressed]
+            now, diff = int(time.time() * 1000), lambda a, b: a - b
+        down = next((key for key in pressed if key in ("UP", "DOWN", "ENTER")), None)
+        event = self.three.update(down, now, diff)
+        if event and IS_MICROPYTHON:
+            self.last_press_time = now
+        return event
+
     def read(self):
+        if self.three and (IS_MICROPYTHON or getattr(self, "buttons", None) is not None):
+            return self._read_three()
         if IS_MICROPYTHON:
             event = None
             for key, pin in self.pins:
@@ -171,7 +235,7 @@ def init():
         _renderer = manager.create_renderer()
         print(f"constrained_text_screens: CPython display initialized ({manager.config.get('display', {}).get('type')})")
         
-    _hardware_input = HardwareInput()
+    _hardware_input = HardwareInput(_three_buttons())
     _initialized = True
 
     # Monkey-patch lvgl_screen_runner to intercept optical flows
@@ -404,6 +468,9 @@ def poll_for_result():
                 return ("button_selected", 1000, "topnav_back")
             
         if ScreenType.is_keyboard(_current_state.screen_type):
+            three = getattr(_hardware_input, "three", None)
+            if three:
+                event = _current_state.three_button_key(event)
             if event == "UP":
                 needs_render = _current_state.move_up()
             elif event == "DOWN":
@@ -413,7 +480,7 @@ def poll_for_result():
             elif event == "RIGHT":
                 needs_render = _current_state.move_right()
             elif event == "ENTER":
-                action = _current_state.on_enter()
+                action = _current_state.three_button_enter() if three else _current_state.on_enter()
                 if action == "UPDATE":
                     needs_render = True
                 elif action == "SUBMIT":

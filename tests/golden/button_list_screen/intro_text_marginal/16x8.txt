@@ -1,4 +1,4 @@
-[<] Confirm Seed
+< Confirm SeedQR
    Scan your    
   transcribed   
    SeedQR to    

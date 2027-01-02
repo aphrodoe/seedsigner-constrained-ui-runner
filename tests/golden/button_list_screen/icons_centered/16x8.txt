@@ -1,4 +1,4 @@
-[<] Confirm acti
+< Confirm action
 > ✓ Approve     
   ✗ Cancel      
                 

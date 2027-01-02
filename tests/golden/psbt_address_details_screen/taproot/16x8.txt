@@ -1,4 +1,4 @@
-[<] Verify Send 
+< Verify Send Ad
     Amount:     
  1,250,000 sats 
  bc1p 5cyx nuxm 

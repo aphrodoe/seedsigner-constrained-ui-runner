@@ -1,4 +1,4 @@
-[<] Verify Passp
+< Verify Passphr
 "correct-horse-b
 attery-staple-mo
  untain-river"  
