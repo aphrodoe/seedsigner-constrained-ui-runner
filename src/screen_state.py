@@ -518,6 +518,35 @@ class ScreenState:
             new_title = re.sub(r'\d+(/\d+)', rf'{new_count}\1', title)
             top_nav["title"] = new_title
 
+    # With this many words left, the three-button mode opens the word list by itself. It
+    # can't be lower: some words are the start of 7 others. Higher costs more presses.
+    WORD_LIST_AT = 8
+
+    def three_button_key(self, key: str) -> str:
+        """With only up, down and OK, up and down move through the letters. In the seed
+        word list they stay up and down; up from its first word returns to the letters."""
+        if getattr(self, "focus", "keyboard") == "keyboard":
+            return {"UP": "LEFT", "DOWN": "RIGHT"}.get(key, key)
+        return key
+
+    def three_button_enter(self) -> str:
+        """on_enter() for three buttons: seed words also move to the word list, which has
+        no key of its own."""
+        if self.screen_type != ScreenType.SEED_MNEMONIC_ENTRY or getattr(self, "focus", "keyboard") != "keyboard":
+            return self.on_enter()
+        key = self.alphabet[self.char_index]
+        words = self.context.get("suggestions", [])
+        if key == "[OK]" and words and self.entered_text not in words:
+            self.focus = "suggestions"
+            return "UPDATE"
+        action = self.on_enter()
+        if key not in ("[DEL]", "[OK]"):
+            if len(self.context["suggestions"]) <= self.WORD_LIST_AT:
+                self.focus = "suggestions"
+            elif not self.is_key_enabled(key):
+                self.move_right()
+        return action
+
     def on_enter(self) -> str:
         """Handle ENTER key. Returns 'SUBMIT' if finished, 'UPDATE' if text changed, or 'SELECT'."""
         focus = getattr(self, "focus", "keyboard")
