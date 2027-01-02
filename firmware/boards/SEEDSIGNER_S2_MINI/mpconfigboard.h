@@ -7,6 +7,12 @@
 // No USB-UART bridge on this board: the REPL is on the native USB.
 #define MICROPY_HW_ENABLE_UART_REPL         (0)
 
+#if SEEDSIGNER_RELEASE
+// No USB device at all: the port only supplies power. Flashing still works, through the
+// chip's own bootloader (hold 0, tap RST).
+#define MICROPY_HW_ENABLE_USBDEV            (0)
+#endif
+
 // Same pins as the S3 and C3 boards, so the bridge's display setup needs no
 // per-chip branch. (LOLIN's own default is SCL 35 / SDA 33.)
 #define MICROPY_HW_I2C0_SCL                 (9)

@@ -1,0 +1,7 @@
+# ESP-IDF's console is UART0 even with MicroPython's own REPL off, and a crash prints the
+# registers and the stack there. The stack can hold key material. Without a console the
+# panic handler has nowhere to print. (PANIC_SILENT_REBOOT doesn't link: MicroPython's own
+# handler calls the printing functions it removes.)
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y

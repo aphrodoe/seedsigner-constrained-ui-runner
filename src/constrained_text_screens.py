@@ -124,16 +124,26 @@ class HardwareInput:
         
         return None
 
-def _mpy_display():
-    """The device's display, from the "display" block of config.json on its
-    filesystem -- the same format and type names as the Pi's. Without one, a 20x4
-    LCD at 0x27. I2C0 on SCL 9 / SDA 8."""
+def _mpy_config():
+    """config.json: built into release firmware, else from the device's filesystem."""
+    try:
+        from seedsigner_release import CONFIG
+        return CONFIG
+    except ImportError:
+        pass
     import json
     try:
         with open("config.json") as f:
-            cfg = json.load(f).get("display", {})
+            return json.load(f)
     except (OSError, ValueError):
-        cfg = {}
+        return {}
+
+
+def _mpy_display():
+    """The device's display, from the "display" block of its config.json -- the same
+    format and type names as the Pi's. Without one, a 20x4 LCD at 0x27. I2C0 on
+    SCL 9 / SDA 8."""
+    cfg = _mpy_config().get("display", {})
     kind = cfg.get("type", "lcd_20x4")
     addr = cfg.get("i2c_address")
     if isinstance(addr, str):

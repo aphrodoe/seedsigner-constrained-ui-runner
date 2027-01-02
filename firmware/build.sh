@@ -3,6 +3,10 @@
 # ESP-IDF v5.5 already activated in this shell (IDF_PATH set), directly.
 #
 #   firmware/build.sh [BOARD] [VARIANT]   -> firmware/build/<BOARD>[-<VARIANT>]/
+#   firmware/build.sh SEEDSIGNER_S2_MINI RELEASE config.json
+#
+# The release firmware has no USB console, so its config.json (the same file as on a
+# development board) is built in.
 #
 # Stock MicroPython (the pinned checkout inside seedsigner-micropython-builder,
 # left unpatched) + this repo's out-of-tree board + crypto-only user modules.
@@ -30,6 +34,14 @@ IMAGE="${IMAGE:-ghcr.io/kdmukai-bot/seedsigner-micropython-builder-base:idf-v5.5
 trap 'git -C "$MP" checkout -- ports/esp32/lockfiles/ 2>/dev/null || true' EXIT
 
 mkdir -p "$OUT"
+MANIFEST="$HERE/manifest.py"
+if [ "$VARIANT" = RELEASE ]; then
+    python3 "$HERE/release/freeze_config.py" "${3:?a release build needs a config.json}" "$OUT/seedsigner_release.py"
+    MANIFEST="$OUT/manifest.py"
+    # ponytail: the S2's nm; take the chip from the board when another gets a RELEASE variant.
+    CHECK="python3 '$HERE/release/check.py' xtensa-esp32s2-elf-nm '$OUT'"
+    printf 'include("%s")\nmodule("seedsigner_release.py", base_path="%s")\n' "$HERE/manifest_release.py" "$OUT" > "$MANIFEST"
+fi
 BUILD="
     set -e
     make -C '$MP/mpy-cross' USER_C_MODULES= -j\$(nproc)
@@ -39,9 +51,10 @@ BUILD="
         -D MICROPY_BOARD_DIR='$HERE/boards/$BOARD' \
         ${VARIANT:+-D MICROPY_BOARD_VARIANT='$VARIANT'} \
         -D USER_C_MODULES='$HERE/crypto.cmake' \
-        -D MICROPY_FROZEN_MANIFEST='$HERE/manifest.py' \
+        -D MICROPY_FROZEN_MANIFEST='$MANIFEST' \
         -D EXTRA_COMPONENT_DIRS='$BUILDER/deps/esp-secp256k1;$BUILDER/deps/esp-hashlib-ext' \
         build
+    ${CHECK:-}
 "
 if [ -n "${IDF_PATH:-}" ]; then
     bash -c "$BUILD"
